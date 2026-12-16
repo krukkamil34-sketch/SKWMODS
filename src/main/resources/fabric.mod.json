@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "skwmods",
+  "version": "${version}",
+  "name": "SKW MODS",
+  "description": "HUD i efekty wizualne. Menu pod prawym Shiftem.",
+  "environment": "client",
+  "entrypoints": { "client": ["pl.visuals.VisualsMod"] },
+  "mixins": ["visuals.mixins.json"],
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "${mc}", "fabric-api": "*", "java": ">=21" }
+}

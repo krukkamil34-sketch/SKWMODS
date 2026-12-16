@@ -1,0 +1,93 @@
+package pl.visuals;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import org.lwjgl.glfw.GLFW;
+
+public class VisualsMod implements ClientModInitializer {
+    private boolean menuKeyWasDown;
+
+    public static boolean isKeyDown(int key) {
+        return GLFW.glfwGetKey(GLFW.glfwGetCurrentContext(), key) == GLFW.GLFW_PRESS;
+    }
+
+    public static boolean zooming() {
+        return Config.Option.ZOOM.on && Minecraft.getInstance().screen == null && isKeyDown(GLFW.GLFW_KEY_C);
+    }
+
+    @Override
+    public void onInitializeClient() {
+        Config.load();
+        ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (Config.Option.BREAKFX.on && mc.level != null) {
+                Particles.burst(mc, Particles.rainbow(), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 20, 1.0);
+            }
+        });
+        HudRenderCallback.EVENT.register((graphics, delta) -> Hud.render(graphics));
+        ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (level.isClientSide() && entity instanceof LivingEntity living) {
+                Combat.attack(living);
+                Effects.attacked(living);
+                Overlay.attacked(living);
+                Particles.crit(Minecraft.getInstance(), living);
+                Hud.flash();
+                if (Config.Option.HIT.on) {
+                    for (int i = 0; i < 14; i++) {
+                        level.addParticle(ParticleTypes.CRIT,
+                                entity.getX(), entity.getY() + entity.getBbHeight() * 0.6, entity.getZ(),
+                                Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5);
+                    }
+                }
+            }
+            return InteractionResult.PASS;
+        });
+    }
+
+    private void tick(Minecraft mc) {
+        boolean down = isKeyDown(GLFW.GLFW_KEY_RIGHT_SHIFT);
+        if (down && !menuKeyWasDown && mc.screen == null) mc.setScreen(new MenuScreen());
+        menuKeyWasDown = down;
+
+        Hud.tick();
+        Combat.tick(mc);
+        Effects.tick(mc);
+        if (mc.player == null || mc.level == null || mc.isPaused()) return;
+
+        if (Config.Option.SPRINT.on && mc.screen == null && mc.options.keyUp.isDown()
+                && !mc.options.keyShift.isDown() && !mc.player.isUsingItem()
+                && !mc.player.horizontalCollision && mc.player.getFoodData().getFoodLevel() > 6) {
+            mc.player.setSprinting(true);
+        }
+
+        Particles.tick(mc);
+        Overlay.tick(mc);
+
+        double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ();
+        boolean moving = mc.options.keyUp.isDown() || mc.options.keyDown.isDown()
+                || mc.options.keyLeft.isDown() || mc.options.keyRight.isDown();
+        if (Config.Option.TRAIL.on && moving) {
+            mc.level.addParticle(ParticleTypes.END_ROD, x, y + 0.15, z, 0, 0.01, 0);
+        }
+        // W pierwszej osobie kapelusz zaslanialby widok
+        if (Config.Option.HAT.on && !mc.options.getCameraType().isFirstPerson()) {
+            double top = y + mc.player.getBbHeight() + 0.35;
+            for (int ring = 1; ring <= 3; ring++) {
+                double r = ring * 0.18;
+                for (int i = 0; i < ring * 4; i++) {
+                    double a = Math.PI * 2 * i / (ring * 4) + mc.player.tickCount * 0.1;
+                    mc.level.addParticle(ParticleTypes.ELECTRIC_SPARK,
+                            x + Math.cos(a) * r, top - ring * 0.09, z + Math.sin(a) * r, 0, 0, 0);
+                }
+            }
+        }
+    }
+}

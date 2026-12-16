@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "pl.visuals.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "GameRendererMixin",
+    "GuiMixin",
+    "LocalPlayerMixin",
+    "ScreenEffectMixin",
+    "PacketMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
