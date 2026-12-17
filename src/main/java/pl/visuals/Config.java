@@ -1,15 +1,21 @@
 package pl.visuals;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.util.Base64;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
 
 public final class Config {
     public enum Option {
         KEYS("Keystrokes 2.0", true), COMBO("Combo Counter", true), HITCOLOR("Hit Color", true),
         ARMOR("Armor HUD", true), POTION("Potion HUD", true), TARGET("Target HUD", true),
-        SPRINT("Toggle Sprint", false), ZOOM("Zoom (C)", true), FPS("FPS + RAM", true),
+        SPRINT("Toggle Sprint", false), ZOOM("Zoom (C)", true), FPS("Licznik FPS", true),
         CROSSHAIR("Custom Crosshair", false), COORDS("Koordynaty", true), TRAIL("Ślad za graczem", false),
         HAT("Kapelusz (F5)", false), HIT("Cząsteczki hit", true),
         FULLBRIGHT("Fullbright", false), DAMAGE("Damage Tint", true), LOWFIRE("Low Fire", false),
@@ -30,7 +36,9 @@ public final class Config {
         LEAVES("Spadające liście", false), CRYSTALFX("Kryształy Endu", true), PORTALFX("Portale", true),
         CHESTLINE("Obrys skrzyń", true), CHESTFX("Otwarcie skrzyni", true), ENCHGLOW("Blask enchantów", true),
         XPBAR("Animowany XP", true), ADVFX("Efekt osiągnięcia", true), PAUSEANIM("Animowana pauza", true),
-        TITLEANIM("Ekran tytułowy", true);
+        TITLEANIM("Ekran tytułowy", true),
+        CPS("CPS", true), RAM("Pamięć RAM", true), INVDECO("Ozdoba ekwipunku", true),
+        CURSOR("Własny kursor", false), BLUR("Rozmycie tła", true), FONT("Czcionka Unicode", false);
 
         public final String label;
         public boolean on;
@@ -45,21 +53,190 @@ public final class Config {
     public static int coordStyle = 0;
     public static int hitColor = 0, crosshairColor = 1, crosshairStyle = 1;
 
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("skwmods.properties");
+    public static final String[] MODE_NAMES = {"Static Color", "Two Color Gradient", "Animated Gradient",
+            "Rainbow Mode", "RGB Mode"};
+    public static final String[] CATEGORIES = {"Visuals", "HUD", "Colors", "Animations", "Interface", "Settings"};
+    public static final String[] THEMES = {"Purple", "Ocean", "Green", "Pink", "Red"};
+    // glowny, drugi, tlo, przyciski, zaznaczenie, tekst
+    private static final int[][] THEME_COLORS = {
+            {0x8B5CF6, 0xD946EF, 0x141420, 0x242436, 0x34D399, 0xFFFFFF},
+            {0x0EA5E9, 0x22D3EE, 0x0B1622, 0x16283A, 0x38BDF8, 0xE8F6FF},
+            {0x22C55E, 0xA3E635, 0x0D1710, 0x1A2B1F, 0x4ADE80, 0xEEFFF2},
+            {0xEC4899, 0xF9A8D4, 0x1E0F19, 0x331B2B, 0xF472B6, 0xFFF0F8},
+            {0xEF4444, 0xF97316, 0x1C0F0F, 0x311B1B, 0xFB7185, 0xFFF1F1},
+    };
 
-    public static void load() {
-        if (!Files.exists(FILE)) return;
+    /** Ustawienia liczbowe motywu i menu; wartosci to indeksy lub procenty. */
+    private static final Map<String, Integer> VALUES = new HashMap<>();
+    private static final Map<String, Integer> DEFAULTS = new HashMap<>();
+
+    static {
+        def("theme", 0);
+        applyColors(0, DEFAULTS);
+        def("opacity", 90);
+        def("radius", 8);
+        def("textScale", 100);
+        def("guiScale", 100);
+        def("animSpeed", 100);
+        def("mode", 1);
+        def("spacing", 2);
+        def("profile", 1);
+        for (int i = 0; i < CATEGORIES.length; i++) def("cat" + i, i);
+    }
+
+    private static void def(String key, int value) {
+        DEFAULTS.put(key, value);
+    }
+
+    private static void applyColors(int theme, Map<String, Integer> into) {
+        String[] keys = {"main", "second", "background", "button", "highlight", "text"};
+        for (int i = 0; i < keys.length; i++) into.put(keys[i], THEME_COLORS[theme][i]);
+    }
+
+    public static int get(String key) {
+        return VALUES.getOrDefault(key, DEFAULTS.getOrDefault(key, 0));
+    }
+
+    public static void set(String key, int value) {
+        VALUES.put(key, value);
+    }
+
+    public static void theme(int index) {
+        set("theme", index);
+        applyColors(index, VALUES);
+    }
+
+    private static final Path DIR = FabricLoader.getInstance().getConfigDir();
+    private static final Path FILE = DIR.resolve("skwmods.properties");
+    private static final Set<Option> DEFAULT_ON = EnumSet.noneOf(Option.class);
+
+    static {
+        for (Option o : Option.values()) if (o.on) DEFAULT_ON.add(o);
+    }
+
+    private static Properties snapshot() {
         Properties p = new Properties();
-        try (InputStream in = Files.newInputStream(FILE)) {
-            p.load(in);
-        } catch (IOException e) {
-            return;
-        }
+        for (Option o : Option.values()) p.setProperty(o.name(), String.valueOf(o.on));
+        VALUES.forEach((k, v) -> p.setProperty("v." + k, String.valueOf(v)));
+        p.setProperty("hitColor", String.valueOf(hitColor));
+        p.setProperty("crosshairColor", String.valueOf(crosshairColor));
+        p.setProperty("crosshairStyle", String.valueOf(crosshairStyle));
+        p.setProperty("coordStyle", String.valueOf(coordStyle));
+        Elements.save(p);
+        return p;
+    }
+
+    private static void apply(Properties p) {
+        reset();
         for (Option o : Option.values()) o.on = Boolean.parseBoolean(p.getProperty(o.name(), String.valueOf(o.on)));
+        for (String key : p.stringPropertyNames()) {
+            if (!key.startsWith("v.")) continue;
+            try {
+                VALUES.put(key.substring(2), Integer.parseInt(p.getProperty(key)));
+            } catch (NumberFormatException e) {
+                System.err.println("[SKW MODS] Zla wartosc: " + key);
+            }
+        }
+        // Zakresy, zeby recznie zmieniony lub zaimportowany plik nie psul menu
+        clamp("theme", 0, THEMES.length - 1);
+        clamp("mode", 0, MODE_NAMES.length - 1);
+        clamp("opacity", 30, 100);
+        clamp("radius", 0, 12);
+        clamp("textScale", 70, 120);
+        clamp("guiScale", 60, 150);
+        clamp("animSpeed", 25, 300);
+        clamp("spacing", 0, 10);
+        clamp("profile", 1, 3);
+        for (int i = 0; i < CATEGORIES.length; i++) clamp("cat" + i, 0, CATEGORIES.length - 1);
         hitColor = index(p, "hitColor", hitColor, COLORS.length);
         crosshairColor = index(p, "crosshairColor", crosshairColor, COLORS.length);
         crosshairStyle = index(p, "crosshairStyle", crosshairStyle, CROSSHAIR_NAMES.length);
         coordStyle = index(p, "coordStyle", coordStyle, COORD_NAMES.length);
+        Elements.load(p);
+    }
+
+    private static void clamp(String key, int min, int max) {
+        set(key, Math.max(min, Math.min(max, get(key))));
+    }
+
+    public static void reset() {
+        VALUES.clear();
+        for (Option o : Option.values()) o.on = DEFAULT_ON.contains(o);
+        hitColor = 0;
+        crosshairColor = 1;
+        crosshairStyle = 1;
+        coordStyle = 0;
+        Elements.reset();
+    }
+
+    private static boolean read(Path file) {
+        if (!Files.exists(file)) return false;
+        Properties p = new Properties();
+        try (InputStream in = Files.newInputStream(file)) {
+            p.load(in);
+        } catch (IOException | IllegalArgumentException e) {
+            return false;
+        }
+        apply(p);
+        return true;
+    }
+
+    private static boolean write(Path file) {
+        try (OutputStream out = Files.newOutputStream(file)) {
+            snapshot().store(out, "SKW MODS");
+            return true;
+        } catch (IOException e) {
+            System.err.println("[SKW MODS] Nie zapisano ustawien: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public static void load() {
+        read(FILE);
+    }
+
+    public static void save() {
+        write(FILE);
+    }
+
+    private static Path profile() {
+        return DIR.resolve("skwmods-profile" + get("profile") + ".properties");
+    }
+
+    public static boolean saveProfile() {
+        return write(profile());
+    }
+
+    public static boolean loadProfile() {
+        int slot = get("profile");
+        if (!read(profile())) return false;
+        set("profile", slot);
+        save();
+        return true;
+    }
+
+    public static String export() {
+        StringWriter out = new StringWriter();
+        try {
+            snapshot().store(out, null);
+        } catch (IOException e) {
+            return "";
+        }
+        return "SKW1:" + Base64.getEncoder().encodeToString(out.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    public static boolean importFrom(String text) {
+        if (text == null || !text.trim().startsWith("SKW1:")) return false;
+        Properties p = new Properties();
+        try {
+            byte[] data = Base64.getDecoder().decode(text.trim().substring(5));
+            p.load(new StringReader(new String(data, StandardCharsets.UTF_8)));
+        } catch (IOException | IllegalArgumentException e) {
+            return false;
+        }
+        apply(p);
+        save();
+        return true;
     }
 
     private static int index(Properties p, String key, int fallback, int size) {
@@ -67,20 +244,6 @@ public final class Config {
             return Math.floorMod(Integer.parseInt(p.getProperty(key, String.valueOf(fallback))), size);
         } catch (NumberFormatException e) {
             return fallback;
-        }
-    }
-
-    public static void save() {
-        Properties p = new Properties();
-        for (Option o : Option.values()) p.setProperty(o.name(), String.valueOf(o.on));
-        p.setProperty("hitColor", String.valueOf(hitColor));
-        p.setProperty("crosshairColor", String.valueOf(crosshairColor));
-        p.setProperty("crosshairStyle", String.valueOf(crosshairStyle));
-        p.setProperty("coordStyle", String.valueOf(coordStyle));
-        try (OutputStream out = Files.newOutputStream(FILE)) {
-            p.store(out, "SKW MODS");
-        } catch (IOException e) {
-            System.err.println("[SKW MODS] Nie zapisano ustawien: " + e.getMessage());
         }
     }
 }

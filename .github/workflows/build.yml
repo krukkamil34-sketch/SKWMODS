@@ -24,10 +24,25 @@ jobs:
         with:
           name: SKW-MODS-${{ matrix.mc }}
           path: build/libs/*.jar
-      - name: Test startu gry ${{ matrix.mc }}
-        timeout-minutes: 12
+      - name: Test startu gry i zrzuty ekranu ${{ matrix.mc }}
+        timeout-minutes: 15
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri
-          set -o pipefail
-          xvfb-run -a gradle runClient --no-daemon -Paudit -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API 2>&1 | tee run.log
-          grep -q "SKW AUDIT OK" run.log
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri imagemagick
+          Xvfb :99 -screen 0 854x480x24 & export DISPLAY=:99
+          mkdir shots
+          gradle runClient --no-daemon -Paudit -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API > run.log 2>&1 &
+          GAME=$!
+          while kill -0 $GAME 2>/dev/null; do
+            for name in $(grep -oP 'SKW SHOT \K\w+' run.log || true); do
+              [ -f shots/$name.png ] || import -window root shots/$name.png
+            done
+            sleep 1
+          done
+          wait $GAME || { cat run.log; exit 1; }
+          grep -q "SKW AUDIT OK" run.log || { cat run.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zrzuty-${{ matrix.mc }}
+          path: shots/*.png
+          if-no-files-found: ignore

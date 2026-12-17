@@ -47,6 +47,13 @@ public final class Fancy {
         }
     }
 
+    // Ramka wokol ekwipunku i skrzyn
+    static void frame(GuiGraphics g, long now) {
+        int w = g.guiWidth(), h = g.guiHeight();
+        Draw.gradient(g, 0, 0, w, 2, 255);
+        Draw.gradient(g, 0, h - 2, w, 2, 255);
+    }
+
     static void decorate(GuiGraphics g, long now, boolean title) {
         int w = g.guiWidth(), h = g.guiHeight();
         for (int x = 0; x < w; x += 4) {

@@ -10,6 +10,9 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 }
 
+// Rysowanie GUI zmienilo sie w 1.21.6
+sourceSets.main.java.srcDir(minecraft_version in ['1.21.4', '1.21.5'] ? 'src/compat/old/java' : 'src/compat/new/java')
+
 loom {
     runs {
         client { if (project.hasProperty('audit')) vmArg '-Dskw.audit=true' }

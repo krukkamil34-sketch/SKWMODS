@@ -1,11 +1,10 @@
 package pl.visuals;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
-import org.spongepowered.asm.mixin.MixinEnvironment;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
@@ -31,6 +30,11 @@ public class VisualsMod implements ClientModInitializer {
     public void onInitializeClient() {
         Config.load();
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (screen instanceof AbstractContainerScreen) {
+                ScreenEvents.afterRender(screen).register((sc, graphics, mouseX, mouseY, delta) -> {
+                    if (Config.Option.INVDECO.on) Fancy.frame(graphics, System.currentTimeMillis());
+                });
+            }
             boolean title = screen instanceof TitleScreen;
             if (!title && !(screen instanceof PauseScreen)) return;
             ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, delta) -> {
@@ -39,14 +43,7 @@ public class VisualsMod implements ClientModInitializer {
                 }
             });
         });
-        // Test w CI: wymusza nalozenie wszystkich mixinow i zamyka gre
-        if (Boolean.getBoolean("skw.audit")) {
-            ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
-                MixinEnvironment.getCurrentEnvironment().audit();
-                System.out.println("SKW AUDIT OK");
-                client.stop();
-            });
-        }
+        if (Boolean.getBoolean("skw.audit")) Audit.register();
         ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> {
             Minecraft mc = Minecraft.getInstance();
             if (Config.Option.BREAKFX.on && mc.level != null) {
@@ -76,7 +73,10 @@ public class VisualsMod implements ClientModInitializer {
 
     private void tick(Minecraft mc) {
         boolean down = isKeyDown(GLFW.GLFW_KEY_RIGHT_SHIFT);
-        if (down && !menuKeyWasDown && mc.screen == null) mc.setScreen(new MenuScreen());
+        if (down && !menuKeyWasDown) {
+            if (mc.screen == null) mc.setScreen(new MenuScreen());
+            else if (mc.screen instanceof MenuScreen menu) menu.onClose();
+        }
         menuKeyWasDown = down;
 
         Hud.tick();

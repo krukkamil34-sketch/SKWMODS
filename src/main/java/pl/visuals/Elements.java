@@ -1,0 +1,323 @@
+package pl.visuals;
+
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.EntityHitResult;
+
+/** Elementy HUD: kazdy ma pozycje, rozmiar, kolor i przezroczystosc. */
+final class Elements {
+    static final int[] PALETTE = {-1, 0xFFFFFF, 0xFF5555, 0xFFAA00, 0xFFFF55, 0x55FF55, 0x55FFFF, 0x5599FF,
+            0xAA66FF, 0xFF66CC};
+    static final String[] PALETTE_NAMES = {"Motyw", "Biały", "Czerwony", "Pomarańczowy", "Żółty", "Zielony",
+            "Błękitny", "Niebieski", "Fioletowy", "Różowy"};
+
+    enum Anchor { TOP_LEFT, TOP_RIGHT, FIXED }
+
+    private interface Content {
+        /** Zwraca false, gdy nie ma czego pokazac. W edytorze sample = true. */
+        boolean measure(Element e, Minecraft mc, boolean sample);
+    }
+
+    static final class Element {
+        final Config.Option option;
+        final Anchor anchor;
+        final float defaultX, defaultY;
+        private final Content content;
+        float x = -1, y = -1;
+        int scale = 100, color = 0, alpha = 60;
+        // Wynik ostatniego pomiaru i rysowania, w pikselach ekranu
+        int w, h, drawX, drawY;
+        private final List<String> lines = new ArrayList<>();
+        private Runner custom;
+
+        Element(Config.Option option, Anchor anchor, float x, float y, Content content) {
+            this.option = option;
+            this.anchor = anchor;
+            this.defaultX = x;
+            this.defaultY = y;
+            this.content = content;
+        }
+
+        void reset() {
+            x = -1;
+            y = -1;
+            scale = 100;
+            color = 0;
+            alpha = 60;
+        }
+
+        int textColor() {
+            return color == 0 ? Config.get("text") : PALETTE[color];
+        }
+
+        int pixelWidth() {
+            return w * scale / 100;
+        }
+
+        int pixelHeight() {
+            return h * scale / 100;
+        }
+    }
+
+    private interface Runner {
+        void draw(GuiGraphics g, Minecraft mc, Element e);
+    }
+
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
+    static final List<Element> ALL = new ArrayList<>();
+
+    private static boolean text(Element e, String... lines) {
+        e.custom = null;
+        e.lines.clear();
+        int width = 0;
+        for (String line : lines) {
+            e.lines.add(line);
+            width = Math.max(width, Draw.width(line));
+        }
+        e.w = width + 8;
+        e.h = lines.length * 11 + 3;
+        return lines.length > 0;
+    }
+
+    private static boolean custom(Element e, int w, int h, Runner runner) {
+        e.lines.clear();
+        e.w = w;
+        e.h = h;
+        e.custom = runner;
+        return true;
+    }
+
+    private static void add(Config.Option option, Anchor anchor, float x, float y, Content content) {
+        ALL.add(new Element(option, anchor, x, y, content));
+    }
+
+    static {
+        add(Config.Option.FPS, Anchor.TOP_LEFT, 0, 0, (e, mc, s) -> text(e, "FPS: " + mc.getFps()));
+        add(Config.Option.RAM, Anchor.TOP_LEFT, 0, 0, (e, mc, s) -> {
+            Runtime rt = Runtime.getRuntime();
+            long used = (rt.totalMemory() - rt.freeMemory()) / 1048576, max = rt.maxMemory() / 1048576;
+            return text(e, "RAM: " + used + " / " + max + " MB");
+        });
+        add(Config.Option.CPS, Anchor.TOP_LEFT, 0, 0,
+                (e, mc, s) -> text(e, "CPS: " + Hud.leftCps() + " | " + Hud.rightCps()));
+        add(Config.Option.COORDS, Anchor.TOP_LEFT, 0, 0, Elements::coords);
+        add(Config.Option.KEYS, Anchor.TOP_LEFT, 0, 0,
+                (e, mc, s) -> custom(e, 66, 86, (g, m, el) -> Hud.keystrokes(g, m, el)));
+        add(Config.Option.SPRINT, Anchor.TOP_LEFT, 0, 0, (e, mc, s) -> text(e, "Sprint: ON"));
+        add(Config.Option.POTION, Anchor.TOP_LEFT, 0, 0, Elements::potions);
+
+        add(Config.Option.CLOCK, Anchor.TOP_RIGHT, 0, 0,
+                (e, mc, s) -> text(e, "Godzina: " + LocalTime.now().format(CLOCK)));
+        add(Config.Option.PING, Anchor.TOP_RIGHT, 0, 0, (e, mc, s) -> {
+            PlayerInfo info = s || mc.getConnection() == null ? null
+                    : mc.getConnection().getPlayerInfo(mc.player.getUUID());
+            return (s || info != null) && text(e, "Ping: " + (info == null ? 42 : info.getLatency()) + " ms");
+        });
+        add(Config.Option.BIOME, Anchor.TOP_RIGHT, 0, 0, (e, mc, s) -> text(e, "Biom: " + (s ? "plains" : biome(mc))));
+        add(Config.Option.WORLDTIME, Anchor.TOP_RIGHT, 0, 0, (e, mc, s) -> {
+            long t = s ? 6000 : mc.level.getDayTime();
+            return text(e, String.format("Dzień %d, %02d:%02d", t / 24000 + 1, (t / 1000 + 6) % 24,
+                    (t % 1000) * 60 / 1000));
+        });
+        add(Config.Option.WEATHER, Anchor.TOP_RIGHT, 0, 0, (e, mc, s) -> text(e, "Pogoda: "
+                + (s ? "Czysto" : mc.level.isThundering() ? "Burza" : mc.level.isRaining() ? "Deszcz" : "Czysto")));
+        add(Config.Option.ARROWS, Anchor.TOP_RIGHT, 0, 0,
+                (e, mc, s) -> text(e, "Strzały: " + (s ? 64 : count(mc, false))));
+        add(Config.Option.TOTEMS, Anchor.TOP_RIGHT, 0, 0,
+                (e, mc, s) -> text(e, "Totemy: " + (s ? 2 : count(mc, true))));
+
+        add(Config.Option.COMPASS, Anchor.FIXED, 0.5f, 0.02f,
+                (e, mc, s) -> custom(e, 160, 16, Elements::compass));
+        add(Config.Option.ARMOR, Anchor.FIXED, 1f, 0.62f,
+                (e, mc, s) -> custom(e, 48, 80, (g, m, el) -> armor(g, m, el, s)));
+        add(Config.Option.TARGET, Anchor.FIXED, 0.68f, 0.62f, (e, mc, s) -> {
+            Player p = !s && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Player other
+                    ? other : null;
+            if (!s && p == null) return false;
+            return p == null ? text(e, "Gracz", "HP: 20.0  Zbroja: 15", "Dystans: 2.5")
+                    : text(e, p.getName().getString(),
+                    String.format("HP: %.1f  Zbroja: %d", p.getHealth(), p.getArmorValue()),
+                    String.format("Dystans: %.1f", mc.player.distanceTo(p)));
+        });
+        add(Config.Option.COMBO, Anchor.FIXED, 0.5f, 0.57f,
+                (e, mc, s) -> (s || Combat.combo > 0) && text(e, "COMBO x" + (s ? 5 : Combat.combo)));
+        add(Config.Option.HEALTHBAR, Anchor.FIXED, 0f, 0.97f,
+                (e, mc, s) -> custom(e, 104, 14, (g, m, el) -> Overlay.healthBar(g, m, el, s)));
+        add(Config.Option.WATERMARK, Anchor.FIXED, 1f, 0.99f,
+                (e, mc, s) -> custom(e, Draw.width("SKW MODS") + 6, 13, Elements::watermark));
+    }
+
+    static Element byOption(Config.Option option) {
+        for (Element e : ALL) if (e.option == option) return e;
+        return null;
+    }
+
+    static void reset() {
+        ALL.forEach(Element::reset);
+    }
+
+    static void save(Properties p) {
+        for (Element e : ALL) {
+            p.setProperty("hud." + e.option.name(), e.x + "," + e.y + "," + e.scale + "," + e.color + "," + e.alpha);
+        }
+    }
+
+    static void load(Properties p) {
+        for (Element e : ALL) {
+            String[] v = p.getProperty("hud." + e.option.name(), "").split(",");
+            if (v.length != 5) continue;
+            try {
+                e.x = Math.min(1f, Float.parseFloat(v[0]));
+                e.y = Math.min(1f, Float.parseFloat(v[1]));
+                e.scale = Math.max(50, Math.min(300, Integer.parseInt(v[2])));
+                e.color = Math.floorMod(Integer.parseInt(v[3]), PALETTE.length);
+                e.alpha = Math.max(0, Math.min(100, Integer.parseInt(v[4])));
+            } catch (NumberFormatException ex) {
+                e.reset();
+            }
+        }
+    }
+
+    /** Rysuje wlaczone elementy. Nieprzesuniete ukladaja sie jeden pod drugim. */
+    static void render(GuiGraphics g, Minecraft mc, boolean sample) {
+        int sw = g.guiWidth(), sh = g.guiHeight(), gap = Config.get("spacing");
+        int left = 4, right = 4;
+        for (Element e : ALL) {
+            e.w = 0;
+            if (!e.option.on || !e.content.measure(e, mc, sample)) continue;
+            int w = e.pixelWidth(), h = e.pixelHeight();
+            if (e.x >= 0) {
+                e.drawX = Math.round(e.x * (sw - w));
+                e.drawY = Math.round(e.y * (sh - h));
+            } else if (e.anchor == Anchor.TOP_LEFT) {
+                e.drawX = 4;
+                e.drawY = left;
+                left += h + gap;
+            } else if (e.anchor == Anchor.TOP_RIGHT) {
+                e.drawX = sw - w - 4;
+                e.drawY = right;
+                right += h + gap;
+            } else {
+                e.drawX = Math.round(e.defaultX * (sw - w));
+                e.drawY = Math.round(e.defaultY * (sh - h));
+            }
+            Gfx.push(g, e.drawX, e.drawY, e.scale / 100f);
+            if (e.custom != null) {
+                e.custom.draw(g, mc, e);
+            } else {
+                Draw.round(g, 0, 0, e.w, e.h, Config.get("radius") / 2,
+                        Draw.argb(e.alpha * 255 / 100, Config.get("background")));
+                for (int i = 0; i < e.lines.size(); i++) {
+                    Draw.text(g, e.lines.get(i), 4, 3 + i * 11, Draw.argb(255, e.textColor()));
+                }
+            }
+            Gfx.pop(g);
+        }
+    }
+
+    private static boolean coords(Element e, Minecraft mc, boolean sample) {
+        double x = sample ? 100 : mc.player.getX(), y = sample ? 64 : mc.player.getY();
+        double z = sample ? -200 : mc.player.getZ();
+        String dir = sample ? "north" : mc.player.getDirection().getName();
+        if (Config.coordStyle == 1) {
+            return text(e, String.format("X: %.1f", x), String.format("Y: %.1f", y),
+                    String.format("Z: %.1f  [%s]", z, dir));
+        }
+        String main = String.format("XYZ: %.0f %.0f %.0f  [%s]", x, y, z, dir);
+        if (Config.coordStyle == 2) {
+            String id = sample ? "overworld" : String.valueOf(mc.level.dimension());
+            if (id.contains("the_nether")) return text(e, main, String.format("Overworld: %.0f %.0f", x * 8, z * 8));
+            if (id.contains("overworld")) return text(e, main, String.format("Nether: %.0f %.0f", x / 8, z / 8));
+        }
+        return text(e, main);
+    }
+
+    private static boolean potions(Element e, Minecraft mc, boolean sample) {
+        if (sample) return text(e, "Speed 2  1:30", "Strength 1  0:45");
+        List<String> lines = new ArrayList<>();
+        for (MobEffectInstance effect : mc.player.getActiveEffects()) {
+            if (Effects.isFullbright(effect)) continue;
+            int seconds = effect.getDuration() / 20;
+            String time = effect.isInfiniteDuration() ? "∞" : String.format("%d:%02d", seconds / 60, seconds % 60);
+            lines.add(effect.getEffect().value().getDisplayName().getString() + " "
+                    + (effect.getAmplifier() + 1) + "  " + time);
+        }
+        return text(e, lines.toArray(new String[0]));
+    }
+
+    private static int count(Minecraft mc, boolean totems) {
+        int total = 0;
+        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+            ItemStack item = mc.player.getInventory().getItem(i);
+            boolean match = totems ? item.is(Items.TOTEM_OF_UNDYING)
+                    : item.is(Items.ARROW) || item.is(Items.SPECTRAL_ARROW) || item.is(Items.TIPPED_ARROW);
+            if (match) total += item.getCount();
+        }
+        return total;
+    }
+
+    // toString() klucza jest taki sam w kazdej wersji, w przeciwienstwie do nazw metod
+    private static String biome(Minecraft mc) {
+        String key = mc.level.getBiome(mc.player.blockPosition()).unwrapKey().map(Object::toString).orElse("?");
+        return key.substring(key.lastIndexOf(':') + 1).replace("]", "").replace('_', ' ');
+    }
+
+    private static void compass(GuiGraphics g, Minecraft mc, Element e) {
+        String[] points = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
+        float yaw = mc.player == null ? 180 : ((mc.player.getYRot() % 360) + 360) % 360;
+        Draw.round(g, 0, 0, 160, 16, Config.get("radius") / 2,
+                Draw.argb(e.alpha * 255 / 100, Config.get("background")));
+        for (int i = 0; i < points.length; i++) {
+            float diff = ((i * 45 - yaw + 540) % 360) - 180;
+            int x = 80 + Math.round(diff * 1.1f);
+            int half = Draw.width(points[i]) / 2;
+            if (Math.abs(x - 80) <= 78 - half) {
+                Draw.text(g, points[i], x - half, 4, Draw.argb(255, i == 4 ? Draw.accent(0) : e.textColor()));
+            }
+        }
+    }
+
+    private static void armor(GuiGraphics g, Minecraft mc, Element e, boolean sample) {
+        ItemStack[] demo = sample ? new ItemStack[]{new ItemStack(Items.DIAMOND_HELMET),
+                new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_LEGGINGS),
+                new ItemStack(Items.DIAMOND_BOOTS)} : null;
+        EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+        for (int i = 0; i < slots.length; i++) {
+            // Bez swiata przedmiotow nie da sie narysowac
+            if (mc.level == null) {
+                Draw.text(g, "100%", 4, i * 20 + 4, Draw.argb(255, e.textColor()));
+                continue;
+            }
+            ItemStack item = sample ? demo[i] : mc.player.getItemBySlot(slots[i]);
+            if (item.isEmpty()) continue;
+            g.renderItem(item, 30, i * 20);
+            if (item.isDamageableItem()) {
+                int percent = (item.getMaxDamage() - item.getDamageValue()) * 100 / item.getMaxDamage();
+                String label = percent + "%";
+                int color = percent > 50 ? e.textColor() : percent > 20 ? 0xFFFF55 : 0xFF5555;
+                Draw.text(g, label, 27 - Draw.width(label), i * 20 + 4, Draw.argb(255, color));
+            }
+        }
+    }
+
+    private static void watermark(GuiGraphics g, Minecraft mc, Element e) {
+        String name = "SKW MODS";
+        int x = 3;
+        for (int i = 0; i < name.length(); i++) {
+            String letter = String.valueOf(name.charAt(i));
+            Draw.text(g, letter, x, 2, Draw.argb(255, e.color == 0 ? Draw.accent(i / 8f) : e.textColor()));
+            x += Draw.width(letter);
+        }
+    }
+}
