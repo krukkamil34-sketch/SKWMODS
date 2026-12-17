@@ -86,6 +86,7 @@ public final class Hud {
 
         Extras.render(g, mc, now);
         Overlay.render(g, mc, now);
+        Fancy.render(g, mc, now);
         if (Config.Option.ARMOR.on) armor(g, mc);
         if (Config.Option.TARGET.on) target(g, mc);
         if (Config.Option.COMBO.on && Combat.combo > 0) {

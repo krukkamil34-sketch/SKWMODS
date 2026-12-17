@@ -16,7 +16,7 @@ import org.lwjgl.glfw.GLFW;
  * bo sygnatura mouseClicked rozni sie miedzy wersjami 1.21.x.
  */
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"HUD", "Walka", "Efekty", "Cząstki", "HUD 2", "Styl"};
+    private static final String[] TABS = {"HUD", "Walka", "Efekty", "Cząstki", "HUD 2", "Animacje", "Świat", "Styl"};
     private static final Config.Option[][] PAGES = {
             {KEYS, ARMOR, POTION, FPS, COORDS, COMPASS, CLOCK, BIOME, PING, WEATHER, WORLDTIME, ARROWS,
                     TOTEMS, DURABILITY},
@@ -24,6 +24,8 @@ public class MenuScreen extends Screen {
             {ZOOM, FULLBRIGHT, LOWFIRE, WATER, TRAIL, HAT, SCREENSHOT, CROSSHAIR},
             {BODYGLOW, WATERFX, HEARTS, JUMPFX, LANDFX, SPRINTFX, HURTFX, BREAKFX, CRITFX, TPFX, XPFX, RAINFX},
             {HEALTHBAR, SLOTFX, DMGNUM, WATERMARK, NOTIFY},
+            {HANDSWAY, SWORDANIM, EATANIM, CROUCHANIM, ELYTRAFX, OUTLINE, CAMERA},
+            {LEAVES, CRYSTALFX, PORTALFX, CHESTLINE, CHESTFX, ENCHGLOW, XPBAR, ADVFX, PAUSEANIM, TITLEANIM},
     };
 
     private static final int PANEL = 0xF0141420, SIDE = 0xFF1C1C2B, CARD = 0xFF242436, HOVER = 0xFF303048;

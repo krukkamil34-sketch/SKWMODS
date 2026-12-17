@@ -1,6 +1,11 @@
 package pl.visuals;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import org.spongepowered.asm.mixin.MixinEnvironment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
@@ -25,6 +30,23 @@ public class VisualsMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
+        ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            boolean title = screen instanceof TitleScreen;
+            if (!title && !(screen instanceof PauseScreen)) return;
+            ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, delta) -> {
+                if (title ? Config.Option.TITLEANIM.on : Config.Option.PAUSEANIM.on) {
+                    Fancy.decorate(graphics, System.currentTimeMillis(), title);
+                }
+            });
+        });
+        // Test w CI: wymusza nalozenie wszystkich mixinow i zamyka gre
+        if (Boolean.getBoolean("skw.audit")) {
+            ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+                MixinEnvironment.getCurrentEnvironment().audit();
+                System.out.println("SKW AUDIT OK");
+                client.stop();
+            });
+        }
         ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> {
             Minecraft mc = Minecraft.getInstance();
             if (Config.Option.BREAKFX.on && mc.level != null) {
@@ -70,6 +92,7 @@ public class VisualsMod implements ClientModInitializer {
 
         Particles.tick(mc);
         Overlay.tick(mc);
+        World.tick(mc);
 
         double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ();
         boolean moving = mc.options.keyUp.isDown() || mc.options.keyDown.isDown()

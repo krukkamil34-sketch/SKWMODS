@@ -10,6 +10,12 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 }
 
+loom {
+    runs {
+        client { if (project.hasProperty('audit')) vmArg '-Dskw.audit=true' }
+    }
+}
+
 processResources {
     inputs.property 'version', project.version
     inputs.property 'mc', minecraft_version

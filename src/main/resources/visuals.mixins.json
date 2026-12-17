@@ -7,7 +7,12 @@
     "GuiMixin",
     "LocalPlayerMixin",
     "ScreenEffectMixin",
-    "PacketMixin"
+    "PacketMixin",
+    "HandMixin",
+    "OutlineMixin",
+    "OutlineColorMixin",
+    "CameraMixin",
+    "ToastMixin"
   ],
   "injectors": {
     "defaultRequire": 1

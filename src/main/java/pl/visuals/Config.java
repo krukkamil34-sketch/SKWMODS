@@ -23,7 +23,14 @@ public final class Config {
         HURTFX("Cząstki obrażeń", true), BREAKFX("Niszczenie bloku", true), CRITFX("Kolorowy kryt", true),
         TPFX("Teleportacja", true), XPFX("Zbieranie XP", true), RAINFX("Więcej deszczu", false),
         HEALTHBAR("Smooth Health", false), SLOTFX("Animacja slotu", true), DMGNUM("Damage Numbers", true),
-        WATERMARK("Gradient SKW", true), NOTIFY("Powiadomienia", true);
+        WATERMARK("Gradient SKW", true), NOTIFY("Powiadomienia", true),
+        HANDSWAY("Ruch rąk", true), SWORDANIM("Animacja miecza", true), EATANIM("Jedzenie i picie", true),
+        CROUCHANIM("Kucanie", true), ELYTRAFX("Smugi Elytry", true), OUTLINE("Tęczowy obrys", false),
+        CAMERA("Dynamiczna kamera", false),
+        LEAVES("Spadające liście", false), CRYSTALFX("Kryształy Endu", true), PORTALFX("Portale", true),
+        CHESTLINE("Obrys skrzyń", true), CHESTFX("Otwarcie skrzyni", true), ENCHGLOW("Blask enchantów", true),
+        XPBAR("Animowany XP", true), ADVFX("Efekt osiągnięcia", true), PAUSEANIM("Animowana pauza", true),
+        TITLEANIM("Ekran tytułowy", true);
 
         public final String label;
         public boolean on;

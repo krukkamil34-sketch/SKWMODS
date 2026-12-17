@@ -18,8 +18,16 @@ jobs:
           API=$(curl -sf https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml \
             | grep -oP '(?<=<version>)[^<]+\+${{ matrix.mc }}(?=</version>)' | sort -V | tail -1)
           echo "Fabric API: $API"
+          echo "API=$API" >> "$GITHUB_ENV"
           gradle build --no-daemon -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API
       - uses: actions/upload-artifact@v4
         with:
           name: SKW-MODS-${{ matrix.mc }}
           path: build/libs/*.jar
+      - name: Test startu gry ${{ matrix.mc }}
+        timeout-minutes: 12
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri
+          set -o pipefail
+          xvfb-run -a gradle runClient --no-daemon -Paudit -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API 2>&1 | tee run.log
+          grep -q "SKW AUDIT OK" run.log
