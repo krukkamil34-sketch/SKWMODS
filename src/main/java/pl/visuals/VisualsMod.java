@@ -38,6 +38,14 @@ public class VisualsMod implements ClientModInitializer {
                 });
             }
             boolean title = screen instanceof TitleScreen;
+            if (title) {
+                ScreenEvents.beforeRender(screen).register((sc, graphics, mouseX, mouseY, delta) -> {
+                    if (Config.Option.TITLEBG.on) TitleArt.background(graphics);
+                });
+                ScreenEvents.afterRender(screen).register((sc, graphics, mouseX, mouseY, delta) -> {
+                    if (Config.Option.TITLEBG.on) TitleArt.title(graphics);
+                });
+            }
             if (!title && !(screen instanceof PauseScreen)) return;
             ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, delta) -> {
                 if (title ? Config.Option.TITLEANIM.on : Config.Option.PAUSEANIM.on) {

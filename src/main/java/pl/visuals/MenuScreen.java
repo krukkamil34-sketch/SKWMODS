@@ -25,7 +25,7 @@ public class MenuScreen extends ThemedScreen {
                     DIRARROW, INVPREVIEW, COOLDOWN},
             {},
             {HANDSWAY, SWORDANIM, EATANIM, CROUCHANIM, CAMERA, LANDCAM, TOTEMANIM, SCREENSHOT, SLOTFX, XPBAR, ADVFX},
-            {PAUSEANIM, TITLEANIM, INVDECO, NOTIFY, CURSOR, BLUR, FONT},
+            {TITLEBG, PAUSEANIM, TITLEANIM, INVDECO, NOTIFY, CURSOR, BLUR, FONT},
             {},
     };
 

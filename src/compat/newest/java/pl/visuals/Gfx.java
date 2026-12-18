@@ -1,0 +1,24 @@
+package pl.visuals;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+
+/** Transformacje GUI dla 1.21.6+ (Matrix3x2fStack). */
+final class Gfx {
+    static void push(GuiGraphics g, float x, float y, float scale) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(scale, scale);
+    }
+
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("skwmods", "textures/gui/title_bg.png");
+
+    static void image(GuiGraphics g, int w, int h) {
+        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, 0f, 0f, w, h, w, h);
+    }
+
+    static void pop(GuiGraphics g) {
+        g.pose().popMatrix();
+    }
+}

@@ -12,7 +12,9 @@
     "OutlineMixin",
     "OutlineColorMixin",
     "CameraMixin",
-    "ToastMixin"
+    "ToastMixin",
+    "LogoMixin",
+    "PanoramaMixin"
   ],
   "injectors": {
     "defaultRequire": 1

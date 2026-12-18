@@ -75,6 +75,7 @@ final class Elements {
     }
 
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
+    static long sessionStart = System.currentTimeMillis();
     static final List<Element> ALL = new ArrayList<>();
 
     private static boolean text(Element e, String... lines) {
@@ -248,7 +249,6 @@ final class Elements {
         }
     }
 
-    static long sessionStart = System.currentTimeMillis();
     private static ItemStack[] cooldownItems;
 
     private static void cooldowns(GuiGraphics g, Minecraft mc, Element e) {

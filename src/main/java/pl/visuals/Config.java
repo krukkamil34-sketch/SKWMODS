@@ -45,7 +45,7 @@ public final class Config {
         ITEMGLOW("Poświata przedmiotów", true), BREAKOVERLAY("Obrys niszczenia", false),
         LANDCAM("Kamera przy lądowaniu", true), SESSION("Session Info", false), WORLDINFO("World Info", false),
         DIRARROW("Strzałka kierunku", false), INVPREVIEW("Podgląd ekwipunku", false),
-        COOLDOWN("Cooldown HUD", false);
+        COOLDOWN("Cooldown HUD", false), TITLEBG("Własny ekran tytułowy", true);
 
         public final String label;
         public boolean on;
