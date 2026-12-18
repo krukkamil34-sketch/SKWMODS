@@ -38,7 +38,14 @@ public final class Config {
         XPBAR("Animowany XP", true), ADVFX("Efekt osiągnięcia", true), PAUSEANIM("Animowana pauza", true),
         TITLEANIM("Ekran tytułowy", true),
         CPS("CPS", true), RAM("Pamięć RAM", true), INVDECO("Ozdoba ekwipunku", true),
-        CURSOR("Własny kursor", false), BLUR("Rozmycie tła", true), FONT("Czcionka Unicode", false);
+        CURSOR("Własny kursor", false), BLUR("Rozmycie tła", true), FONT("Czcionka Unicode", false),
+        ORBIT("Orbit Particles", false), SOULFX("Soul Effect", false), FOOTSTEP("Ślady stóp", false),
+        STARTRAIL("Star Trail", false), HEARTAURA("Heart Aura", false), ELECTRIC("Electric Aura", false),
+        FIREFLIES("Świetliki", false), GALAXY("Galaxy Particles", false), TRAILAURA("Trail Aura", false),
+        ITEMGLOW("Poświata przedmiotów", true), BREAKOVERLAY("Obrys niszczenia", false),
+        LANDCAM("Kamera przy lądowaniu", true), SESSION("Session Info", false), WORLDINFO("World Info", false),
+        DIRARROW("Strzałka kierunku", false), INVPREVIEW("Podgląd ekwipunku", false),
+        COOLDOWN("Cooldown HUD", false);
 
         public final String label;
         public boolean on;
@@ -80,6 +87,8 @@ public final class Config {
         def("animSpeed", 100);
         def("mode", 1);
         def("spacing", 2);
+        def("pmode", 1);
+        def("density", 100);
         def("profile", 1);
         for (int i = 0; i < CATEGORIES.length; i++) def("cat" + i, i);
     }
@@ -146,6 +155,8 @@ public final class Config {
         clamp("guiScale", 60, 150);
         clamp("animSpeed", 25, 300);
         clamp("spacing", 0, 10);
+        clamp("pmode", 0, 3);
+        clamp("density", 10, 300);
         clamp("profile", 1, 3);
         for (int i = 0; i < CATEGORIES.length; i++) clamp("cat" + i, 0, CATEGORIES.length - 1);
         hitColor = index(p, "hitColor", hitColor, COLORS.length);
@@ -157,6 +168,32 @@ public final class Config {
 
     private static void clamp(String key, int min, int max) {
         set(key, Math.max(min, Math.min(max, get(key))));
+    }
+
+    public static final String[] PRESET_NAMES = {"Minimalny", "PvP", "Efekty", "Wszystko"};
+    public static final Set<Option> PARTICLE_OPTIONS = EnumSet.of(Option.ORBIT, Option.SOULFX, Option.FOOTSTEP,
+            Option.STARTRAIL, Option.HEARTAURA, Option.ELECTRIC, Option.FIREFLIES, Option.GALAXY, Option.TRAILAURA,
+            Option.ITEMGLOW, Option.BREAKOVERLAY, Option.TRAIL, Option.HEARTS, Option.BODYGLOW);
+
+    public static void preset(int index) {
+        Set<Option> on = switch (index) {
+            case 0 -> EnumSet.of(Option.FPS, Option.CPS, Option.COORDS);
+            case 1 -> EnumSet.of(Option.FPS, Option.CPS, Option.KEYS, Option.ARMOR, Option.POTION, Option.TARGET,
+                    Option.COMBO, Option.HITCOLOR, Option.DAMAGE, Option.HIT, Option.CRITFX, Option.TOTEMANIM,
+                    Option.TOTEMS, Option.ARROWS, Option.PING, Option.COOLDOWN);
+            case 2 -> EnumSet.of(Option.FPS, Option.WATERMARK, Option.ORBIT, Option.STARTRAIL, Option.TRAILAURA,
+                    Option.FIREFLIES, Option.GALAXY, Option.ITEMGLOW, Option.WATERFX, Option.JUMPFX, Option.LANDFX,
+                    Option.SPRINTFX, Option.BREAKFX, Option.TPFX, Option.LEAVES, Option.PORTALFX, Option.CHESTLINE,
+                    Option.LANDCAM);
+            default -> {
+                Set<Option> all = EnumSet.allOf(Option.class);
+                all.removeAll(EnumSet.of(Option.FULLBRIGHT, Option.WATER, Option.SPRINT, Option.LOWFIRE,
+                        Option.FONT, Option.CURSOR));
+                yield all;
+            }
+        };
+        for (Option o : Option.values()) o.on = on.contains(o);
+        save();
     }
 
     public static void reset() {

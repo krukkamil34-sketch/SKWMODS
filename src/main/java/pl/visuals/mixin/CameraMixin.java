@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.visuals.Config;
+import pl.visuals.Fancy;
 
 @Mixin(GameRenderer.class)
 public class CameraMixin {
@@ -26,6 +27,12 @@ public class CameraMixin {
             if (mc.options.keyRight.isDown()) target += 2.5f;
         }
         visuals$roll += (target - visuals$roll) * 0.08f;
+        float kick = Fancy.landKick;
+        if (kick > 0.001f) {
+            pose.translate(0f, -kick * 0.12f, 0f);
+            pose.mulPose(Axis.XP.rotationDegrees(kick * 4f));
+            Fancy.landKick = kick * 0.9f;
+        }
         if (Math.abs(visuals$roll) > 0.01f) pose.mulPose(Axis.ZP.rotationDegrees(visuals$roll));
     }
 }

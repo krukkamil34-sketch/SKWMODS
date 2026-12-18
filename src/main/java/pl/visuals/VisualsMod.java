@@ -1,6 +1,7 @@
 package pl.visuals;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -16,7 +17,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.lwjgl.glfw.GLFW;
 
 public class VisualsMod implements ClientModInitializer {
-    private boolean menuKeyWasDown;
+    private boolean menuKeyWasDown, f8Was;
 
     public static boolean isKeyDown(int key) {
         return GLFW.glfwGetKey(GLFW.glfwGetCurrentContext(), key) == GLFW.GLFW_PRESS;
@@ -29,6 +30,7 @@ public class VisualsMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> Elements.sessionStart = System.currentTimeMillis());
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (screen instanceof AbstractContainerScreen) {
                 ScreenEvents.afterRender(screen).register((sc, graphics, mouseX, mouseY, delta) -> {
@@ -78,6 +80,9 @@ public class VisualsMod implements ClientModInitializer {
             else if (mc.screen instanceof MenuScreen menu) menu.onClose();
         }
         menuKeyWasDown = down;
+        boolean f8 = isKeyDown(GLFW.GLFW_KEY_F8);
+        if (f8 && !f8Was && mc.screen == null) Hud.hidden = !Hud.hidden;
+        f8Was = f8;
 
         Hud.tick();
         Combat.tick(mc);
@@ -93,6 +98,7 @@ public class VisualsMod implements ClientModInitializer {
         Particles.tick(mc);
         Overlay.tick(mc);
         World.tick(mc);
+        Aura.tick(mc);
 
         double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ();
         boolean moving = mc.options.keyUp.isDown() || mc.options.keyDown.isDown()

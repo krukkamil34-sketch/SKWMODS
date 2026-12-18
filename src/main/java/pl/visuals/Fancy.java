@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemStack;
 /** Blask enchantow, pasek XP, osiagniecia i ozdoby ekranow menu. */
 public final class Fancy {
     private static long advancementStart;
+    public static float landKick;
 
     public static void advancement() {
         advancementStart = System.currentTimeMillis();

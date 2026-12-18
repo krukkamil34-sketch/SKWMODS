@@ -14,13 +14,34 @@ final class Particles {
     private static int lastHurt, lastXp = -1, ticks;
     private static Object lastLevel;
 
+    /** Kolor wg ustawienia: motyw, teca, losowy albo zalezny od pory dnia. */
+    static int color(float offset) {
+        Minecraft mc = Minecraft.getInstance();
+        return switch (Config.get("pmode")) {
+            case 0 -> Draw.accent(offset);
+            case 2 -> Mth.hsvToRgb((float) Math.random(), 0.8f, 1f);
+            case 3 -> Mth.hsvToRgb(mc.level == null ? 0f : (mc.level.getDayTime() % 24000) / 24000f, 0.7f, 1f);
+            default -> Mth.hsvToRgb((System.currentTimeMillis() % 2000) / 2000f + offset * 0.3f, 0.9f, 1.0f);
+        };
+    }
+
+    static DustParticleOptions dust(float offset, float size) {
+        return new DustParticleOptions(color(offset), size);
+    }
+
     static DustParticleOptions rainbow() {
-        float hue = (System.currentTimeMillis() % 2000) / 2000f;
-        return new DustParticleOptions(Mth.hsvToRgb(hue, 0.9f, 1.0f), 1.0f);
+        return dust(0f, 1.0f);
+    }
+
+    /** Ile czasteczek utworzyc przy ustawionej gestosci (losowo dla ulamkow). */
+    static int n(double count) {
+        double v = count * Config.get("density") / 100.0;
+        int whole = (int) v;
+        return whole + (Math.random() < v - whole ? 1 : 0);
     }
 
     static void burst(Minecraft mc, ParticleOptions type, double x, double y, double z, int count, double spread) {
-        for (int i = 0; i < count; i++) {
+        for (int i = 0, total = n(count); i < total; i++) {
             mc.level.addParticle(type, x + (Math.random() - 0.5) * spread, y + (Math.random() - 0.5) * spread * 0.4,
                     z + (Math.random() - 0.5) * spread, (Math.random() - 0.5) * 0.2, Math.random() * 0.1,
                     (Math.random() - 0.5) * 0.2);
@@ -51,6 +72,9 @@ final class Particles {
             if (Config.Option.WATERFX.on && water && !wasWater) burst(mc, ParticleTypes.SPLASH, x, y + 0.6, z, 40, 1.2);
             if (Config.Option.JUMPFX.on && wasGround && !ground && mc.player.getDeltaMovement().y > 0.2) {
                 burst(mc, ParticleTypes.CLOUD, lastX, lastY + 0.1, lastZ, 8, 0.6);
+            }
+            if (Config.Option.LANDCAM.on && ground && !wasGround && fallSpeed < -0.5) {
+                Fancy.landKick = (float) Math.min(1.0, -fallSpeed * 0.8);
             }
             if (Config.Option.LANDFX.on && ground && !wasGround && fallSpeed < -0.5) {
                 burst(mc, ParticleTypes.POOF, x, y + 0.1, z, 16, 1.0);

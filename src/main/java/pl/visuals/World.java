@@ -4,7 +4,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
@@ -55,6 +58,24 @@ final class World {
             }
         }
 
+        if (Config.Option.ITEMGLOW.on && ticks % 3 == 0) {
+            for (Entity e : mc.level.entitiesForRendering()) {
+                if (!(e instanceof ItemEntity dropped) || e.distanceTo(mc.player) > 24) continue;
+                ItemStack stack = dropped.getItem();
+                int color = switch (stack.getRarity().name()) {
+                    case "UNCOMMON" -> 0xFFFF55;
+                    case "RARE" -> 0x55FFFF;
+                    case "EPIC" -> 0xFF55FF;
+                    default -> stack.hasFoil() ? 0xAA66FF : 0xFFFFFF;
+                };
+                mc.level.addParticle(new DustParticleOptions(color, 0.9f), e.getX() + (Math.random() - 0.5) * 0.4,
+                        e.getY() + 0.3 + Math.random() * 0.3, e.getZ() + (Math.random() - 0.5) * 0.4, 0, 0, 0);
+            }
+        }
+        if (Config.Option.BREAKOVERLAY.on && ticks % 2 == 0 && mc.screen == null && mc.options.keyAttack.isDown()
+                && mc.hitResult instanceof BlockHitResult mined && !mc.level.getBlockState(mined.getBlockPos()).isAir()) {
+            outline(mc, mined.getBlockPos());
+        }
         if (mc.hitResult instanceof BlockHitResult hit && isChest(mc.level.getBlockState(hit.getBlockPos()))) {
             lastChest = hit.getBlockPos();
             if (Config.Option.CHESTLINE.on && ticks % 4 == 0) outline(mc, lastChest);

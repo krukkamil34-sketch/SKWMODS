@@ -18,17 +18,21 @@ public class MenuScreen extends ThemedScreen {
     private static final Config.Option[][] MODULES = {
             {HITCOLOR, HIT, KILL, DAMAGE, FULLBRIGHT, LOWFIRE, WATER, ZOOM, CROSSHAIR, TRAIL, HAT, BODYGLOW,
                     OUTLINE, WATERFX, HEARTS, JUMPFX, LANDFX, SPRINTFX, HURTFX, BREAKFX, CRITFX, TPFX, XPFX,
-                    RAINFX, LEAVES, CRYSTALFX, PORTALFX, CHESTLINE, CHESTFX, ELYTRAFX, ENCHGLOW},
+                    RAINFX, LEAVES, CRYSTALFX, PORTALFX, CHESTLINE, CHESTFX, ELYTRAFX, ENCHGLOW, ORBIT, SOULFX,
+                    FOOTSTEP, STARTRAIL, HEARTAURA, ELECTRIC, FIREFLIES, GALAXY, TRAILAURA, ITEMGLOW, BREAKOVERLAY},
             {FPS, CPS, RAM, COORDS, KEYS, ARMOR, POTION, TARGET, COMBO, COMPASS, CLOCK, BIOME, PING, WORLDTIME,
-                    WEATHER, ARROWS, TOTEMS, HEALTHBAR, SPRINT, WATERMARK, DURABILITY, DMGNUM},
+                    WEATHER, ARROWS, TOTEMS, HEALTHBAR, SPRINT, WATERMARK, DURABILITY, DMGNUM, SESSION, WORLDINFO,
+                    DIRARROW, INVPREVIEW, COOLDOWN},
             {},
-            {HANDSWAY, SWORDANIM, EATANIM, CROUCHANIM, CAMERA, TOTEMANIM, SCREENSHOT, SLOTFX, XPBAR, ADVFX},
+            {HANDSWAY, SWORDANIM, EATANIM, CROUCHANIM, CAMERA, LANDCAM, TOTEMANIM, SCREENSHOT, SLOTFX, XPBAR, ADVFX},
             {PAUSEANIM, TITLEANIM, INVDECO, NOTIFY, CURSOR, BLUR, FONT},
             {},
     };
 
     private record Row(String label, Config.Option option, Supplier<String> value, int swatch, IntConsumer action) {}
 
+    private static final String[] PMODES = {"Kolor motywu", "Tęcza", "Losowe", "Zależne od czasu"};
+    private static int presetIndex;
     private static int category;
     private static Config.Option details;
 
@@ -325,6 +329,8 @@ public class MenuScreen extends ThemedScreen {
         }));
         rows.add(value("Tryb kolorów", () -> Config.MODE_NAMES[Config.get("mode")], -1,
                 d -> Config.set("mode", cycle(Config.get("mode"), d, Config.MODE_NAMES.length))));
+        rows.add(value("Kolory cząsteczek", () -> PMODES[Config.get("pmode")], -1,
+                d -> Config.set("pmode", cycle(Config.get("pmode"), d, PMODES.length))));
         rows.add(color("Kolor główny", "main"));
         rows.add(color("Drugi kolor gradientu", "second"));
         rows.add(color("Kolor tła", "background"));
@@ -341,6 +347,12 @@ public class MenuScreen extends ThemedScreen {
 
     private List<Row> settingRows() {
         List<Row> rows = new ArrayList<>();
+        rows.add(value("Preset efektów", () -> Config.PRESET_NAMES[presetIndex], -1, d -> {
+            presetIndex = cycle(presetIndex, d, Config.PRESET_NAMES.length);
+            Config.preset(presetIndex);
+            toast("Preset: " + Config.PRESET_NAMES[presetIndex]);
+        }));
+        rows.add(number("Gęstość cząsteczek", "density", 10, 10, 300, "%"));
         rows.add(number("Rozmiar GUI", "guiScale", 10, 60, 150, "%"));
         rows.add(number("Wielkość tekstu", "textScale", 10, 70, 120, "%"));
         rows.add(number("Przezroczystość menu", "opacity", 10, 30, 100, "%"));
@@ -401,6 +413,11 @@ public class MenuScreen extends ThemedScreen {
                 toast("Przywrócono " + o.label);
             }));
         }
+        if (Config.PARTICLE_OPTIONS.contains(o)) {
+            rows.add(number("Gęstość cząsteczek", "density", 10, 10, 300, "%"));
+            rows.add(value("Kolory cząsteczek", () -> PMODES[Config.get("pmode")], -1,
+                    d -> Config.set("pmode", cycle(Config.get("pmode"), d, PMODES.length))));
+        }
         if (o == COORDS) {
             rows.add(value("Format", () -> Config.COORD_NAMES[Config.coordStyle], -1,
                     d -> Config.coordStyle = cycle(Config.coordStyle, d, Config.COORD_NAMES.length)));
@@ -417,5 +434,6 @@ public class MenuScreen extends ThemedScreen {
                     d -> Config.hitColor = cycle(Config.hitColor, d, Config.COLORS.length)));
         }
         rows(g, rows, x, 52, w, 14, text);
+        if (e != null && rows.size() <= 6) Elements.preview(g, minecraft, e, x + 4, 194);
     }
 }

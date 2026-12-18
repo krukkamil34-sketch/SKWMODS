@@ -137,6 +137,28 @@ final class Elements {
         add(Config.Option.TOTEMS, Anchor.TOP_RIGHT, 0, 0,
                 (e, mc, s) -> text(e, "Totemy: " + (s ? 2 : count(mc, true))));
 
+        add(Config.Option.SESSION, Anchor.TOP_RIGHT, 0, 0, (e, mc, s) -> {
+            long sec = (System.currentTimeMillis() - sessionStart) / 1000;
+            String where = mc.getCurrentServer() != null ? mc.getCurrentServer().ip : "Singleplayer";
+            return text(e, String.format("Sesja: %d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60), where);
+        });
+        add(Config.Option.WORLDINFO, Anchor.TOP_RIGHT, 0, 0, (e, mc, s) -> {
+            String id = s || mc.level == null ? "overworld" : String.valueOf(mc.level.dimension());
+            String dim = id.contains("nether") ? "Nether" : id.contains("end") ? "End" : "Overworld";
+            long day = s || mc.level == null ? 1 : mc.level.getDayTime() / 24000 + 1;
+            String diff = s || mc.level == null ? "NORMAL" : mc.level.getDifficulty().name();
+            return text(e, "Wymiar: " + dim, "Dzień: " + day, "Trudność: " + diff);
+        });
+        add(Config.Option.DIRARROW, Anchor.TOP_RIGHT, 0, 0, (e, mc, s) -> {
+            String[] arrows = {"↓", "↙", "←", "↖", "↑", "↗", "→", "↘"}, points = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
+            float yaw = mc.player == null ? 180 : ((mc.player.getYRot() % 360) + 360) % 360;
+            int i = Math.round(yaw / 45f) % 8;
+            return text(e, arrows[i] + " " + points[i]);
+        });
+        add(Config.Option.INVPREVIEW, Anchor.FIXED, 0.5f, 0.15f,
+                (e, mc, s) -> custom(e, 164, 56, Elements::inventory));
+        add(Config.Option.COOLDOWN, Anchor.FIXED, 0.5f, 0.78f,
+                (e, mc, s) -> custom(e, 90, 22, Elements::cooldowns));
         add(Config.Option.COMPASS, Anchor.FIXED, 0.5f, 0.02f,
                 (e, mc, s) -> custom(e, 160, 16, Elements::compass));
         add(Config.Option.ARMOR, Anchor.FIXED, 1f, 0.62f,
@@ -224,6 +246,49 @@ final class Elements {
             }
             Gfx.pop(g);
         }
+    }
+
+    static long sessionStart = System.currentTimeMillis();
+    private static ItemStack[] cooldownItems;
+
+    private static void cooldowns(GuiGraphics g, Minecraft mc, Element e) {
+        if (cooldownItems == null) {
+            cooldownItems = new ItemStack[]{new ItemStack(Items.ENDER_PEARL), new ItemStack(Items.GOLDEN_APPLE),
+                    new ItemStack(Items.SHIELD), new ItemStack(Items.CHORUS_FRUIT)};
+        }
+        Draw.round(g, 0, 0, e.w, e.h, Config.get("radius") / 2, Draw.argb(e.alpha * 255 / 100, Config.get("background")));
+        for (int i = 0; i < cooldownItems.length; i++) {
+            int x = 3 + i * 22;
+            if (mc.level != null) g.renderItem(cooldownItems[i], x, 3);
+            float p = mc.player == null ? (System.currentTimeMillis() % 3000) / 3000f
+                    : mc.player.getCooldowns().getCooldownPercent(cooldownItems[i], 0f);
+            if (p > 0) g.fill(x, 19 - Math.round(16 * p), x + 16, 19, 0x90FFFFFF);
+        }
+    }
+
+    private static void inventory(GuiGraphics g, Minecraft mc, Element e) {
+        Draw.round(g, 0, 0, e.w, e.h, Config.get("radius") / 2, Draw.argb(e.alpha * 255 / 100, Config.get("background")));
+        if (mc.player == null) return;
+        for (int i = 0; i < 27; i++) {
+            ItemStack item = mc.player.getInventory().getItem(9 + i);
+            if (item.isEmpty()) continue;
+            int x = 2 + (i % 9) * 18, y = 2 + (i / 9) * 18;
+            g.renderItem(item, x, y);
+            g.renderItemDecorations(mc.font, item, x, y);
+        }
+    }
+
+    /** Maly podglad elementu w menu; pomija duze elementy. */
+    static void preview(GuiGraphics g, Minecraft mc, Element e, int x, int y) {
+        if (mc.level == null || mc.player == null || !e.content.measure(e, mc, true) || e.h > 30) return;
+        Gfx.push(g, x, y, 1f);
+        if (e.custom != null) {
+            e.custom.draw(g, mc, e);
+        } else {
+            Draw.round(g, 0, 0, e.w, e.h, Config.get("radius") / 2, Draw.argb(e.alpha * 255 / 100, Config.get("background")));
+            for (int i = 0; i < e.lines.size(); i++) Draw.text(g, e.lines.get(i), 4, 3 + i * 11, Draw.argb(255, e.textColor()));
+        }
+        Gfx.pop(g);
     }
 
     private static boolean coords(Element e, Minecraft mc, boolean sample) {

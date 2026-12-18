@@ -11,6 +11,8 @@ public final class Hud {
     private static boolean leftWas, rightWas;
     private static long flashUntil, lastFrame;
     private static float step;
+    /** Tryb screenshota (F8): ukrywa caly HUD moda. */
+    static boolean hidden;
 
     static void flash() {
         flashUntil = System.currentTimeMillis() + 200;
@@ -50,7 +52,7 @@ public final class Hud {
         step = Math.min(1f, (now - lastFrame) / 90f * Config.get("animSpeed") / 100f);
         lastFrame = now;
         sample(now);
-        if (mc.options.hideGui || mc.screen instanceof HudEditorScreen) return;
+        if (mc.options.hideGui || hidden || mc.screen instanceof HudEditorScreen) return;
 
         if (Config.Option.HITCOLOR.on && now < flashUntil) {
             int alpha = (int) (70 * (flashUntil - now) / 200);
