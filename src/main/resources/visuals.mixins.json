@@ -14,7 +14,9 @@
     "CameraMixin",
     "ToastMixin",
     "LogoMixin",
-    "PanoramaMixin"
+    "PanoramaMixin",
+    "FreeLookTurnMixin",
+    "FreeLookCameraMixin"
   ],
   "injectors": {
     "defaultRequire": 1

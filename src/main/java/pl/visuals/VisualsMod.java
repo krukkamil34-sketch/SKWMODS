@@ -32,6 +32,7 @@ public class VisualsMod implements ClientModInitializer {
         Config.load();
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> Elements.sessionStart = System.currentTimeMillis());
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            ScreenFx.hook(screen);
             if (screen instanceof AbstractContainerScreen) {
                 ScreenEvents.afterRender(screen).register((sc, graphics, mouseX, mouseY, delta) -> {
                     if (Config.Option.INVDECO.on) Fancy.frame(graphics, System.currentTimeMillis());

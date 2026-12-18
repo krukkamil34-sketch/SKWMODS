@@ -24,8 +24,8 @@ public class MenuScreen extends ThemedScreen {
                     WEATHER, ARROWS, TOTEMS, HEALTHBAR, SPRINT, WATERMARK, DURABILITY, DMGNUM, SESSION, WORLDINFO,
                     DIRARROW, INVPREVIEW, COOLDOWN},
             {},
-            {HANDSWAY, SWORDANIM, EATANIM, CROUCHANIM, CAMERA, LANDCAM, TOTEMANIM, SCREENSHOT, SLOTFX, XPBAR, ADVFX},
-            {TITLEBG, PAUSEANIM, TITLEANIM, INVDECO, NOTIFY, CURSOR, BLUR, FONT},
+            {HANDSWAY, SWORDANIM, EATANIM, CROUCHANIM, CAMERA, FREELOOK, LANDCAM, TOTEMANIM, SCREENSHOT, SLOTFX, XPBAR, ADVFX},
+            {CURSOR, SCREENANIM, TITLEBG, PAUSEANIM, TITLEANIM, INVDECO, NOTIFY, BLUR, FONT},
             {},
     };
 
@@ -160,12 +160,6 @@ public class MenuScreen extends ThemedScreen {
             Draw.round(g, (width - tw) / 2, height - 30, tw, 20, Config.get("radius"),
                     Draw.argb(235, Config.get("button")));
             Draw.text(g, toast, (width - tw) / 2 + 10, height - 24, Draw.argb(255, Config.get("text")));
-        }
-        boolean custom = Config.Option.CURSOR.on && !closing;
-        cursor(!custom);
-        if (custom) {
-            Draw.round(g, mouseX - 4, mouseY - 4, 9, 9, 4, 0xFF000000);
-            Draw.round(g, mouseX - 3, mouseY - 3, 7, 7, 3, Draw.argb(255, Draw.accent(0)));
         }
     }
 
@@ -418,6 +412,19 @@ public class MenuScreen extends ThemedScreen {
             rows.add(value("Kolory cząsteczek", () -> PMODES[Config.get("pmode")], -1,
                     d -> Config.set("pmode", cycle(Config.get("pmode"), d, PMODES.length))));
         }
+        if (o == CURSOR) {
+            rows.add(value("Kształt", () -> CursorArt.SHAPES[Config.get("cshape")], -1,
+                    d -> Config.set("cshape", cycle(Config.get("cshape"), d, CursorArt.SHAPES.length))));
+            rows.add(value("Kolor", () -> CursorArt.COLOR_NAMES[Config.get("ccolor")], -1,
+                    d -> Config.set("ccolor", cycle(Config.get("ccolor"), d, CursorArt.COLOR_NAMES.length))));
+            rows.add(number("Rozmiar", "csize", 10, 50, 300, "%"));
+            rows.add(value("Czarny obrys", () -> Config.get("coutline") == 1 ? "Tak" : "Nie", -1,
+                    d -> Config.set("coutline", 1 - Config.get("coutline"))));
+        }
+        if (o == FREELOOK) {
+            rows.add(value("Klawisz (trzymaj)", () -> FreeLook.KEY_NAMES[Config.get("flkey")], -1,
+                    d -> Config.set("flkey", cycle(Config.get("flkey"), d, FreeLook.KEY_NAMES.length))));
+        }
         if (o == COORDS) {
             rows.add(value("Format", () -> Config.COORD_NAMES[Config.coordStyle], -1,
                     d -> Config.coordStyle = cycle(Config.coordStyle, d, Config.COORD_NAMES.length)));
@@ -434,6 +441,11 @@ public class MenuScreen extends ThemedScreen {
                     d -> Config.hitColor = cycle(Config.hitColor, d, Config.COLORS.length)));
         }
         rows(g, rows, x, 52, w, 14, text);
+        if (o == CURSOR) {
+            Draw.round(g, x, 172, w - 6, 44, Config.get("radius") / 2 + 1, Draw.argb(255, Config.get("button")));
+            Draw.label(g, "Podgląd", x + 8, 176, 60, Draw.argb(255, Config.get("text")));
+            CursorArt.draw(g, x + (w - 6) / 2, 190);
+        }
         if (e != null && rows.size() <= 6) Elements.preview(g, minecraft, e, x + 4, 194);
     }
 }

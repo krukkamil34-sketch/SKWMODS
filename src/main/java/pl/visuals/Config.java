@@ -38,14 +38,15 @@ public final class Config {
         XPBAR("Animowany XP", true), ADVFX("Efekt osiągnięcia", true), PAUSEANIM("Animowana pauza", true),
         TITLEANIM("Ekran tytułowy", true),
         CPS("CPS", true), RAM("Pamięć RAM", true), INVDECO("Ozdoba ekwipunku", true),
-        CURSOR("Własny kursor", false), BLUR("Rozmycie tła", true), FONT("Czcionka Unicode", false),
+        CURSOR("Własny kursor", true), BLUR("Rozmycie tła", true), FONT("Czcionka Unicode", false),
         ORBIT("Orbit Particles", false), SOULFX("Soul Effect", false), FOOTSTEP("Ślady stóp", false),
         STARTRAIL("Star Trail", false), HEARTAURA("Heart Aura", false), ELECTRIC("Electric Aura", false),
         FIREFLIES("Świetliki", false), GALAXY("Galaxy Particles", false), TRAILAURA("Trail Aura", false),
         ITEMGLOW("Poświata przedmiotów", true), BREAKOVERLAY("Obrys niszczenia", false),
         LANDCAM("Kamera przy lądowaniu", true), SESSION("Session Info", false), WORLDINFO("World Info", false),
         DIRARROW("Strzałka kierunku", false), INVPREVIEW("Podgląd ekwipunku", false),
-        COOLDOWN("Cooldown HUD", false), TITLEBG("Własny ekran tytułowy", true);
+        COOLDOWN("Cooldown HUD", false), TITLEBG("Własny ekran tytułowy", true),
+        FREELOOK("Freelook", true), SCREENANIM("Animacje ekranów", true);
 
         public final String label;
         public boolean on;
@@ -88,6 +89,11 @@ public final class Config {
         def("mode", 1);
         def("spacing", 2);
         def("pmode", 1);
+        def("cshape", 0);
+        def("ccolor", 1);
+        def("csize", 100);
+        def("coutline", 1);
+        def("flkey", 0);
         def("density", 100);
         def("profile", 1);
         for (int i = 0; i < CATEGORIES.length; i++) def("cat" + i, i);
@@ -156,6 +162,11 @@ public final class Config {
         clamp("animSpeed", 25, 300);
         clamp("spacing", 0, 10);
         clamp("pmode", 0, 3);
+        clamp("cshape", 0, 4);
+        clamp("ccolor", 0, 7);
+        clamp("csize", 50, 300);
+        clamp("coutline", 0, 1);
+        clamp("flkey", 0, 4);
         clamp("density", 10, 300);
         clamp("profile", 1, 3);
         for (int i = 0; i < CATEGORIES.length; i++) clamp("cat" + i, 0, CATEGORIES.length - 1);
