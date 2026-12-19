@@ -56,5 +56,6 @@ final class Audit {
 
     private static void shot(String name) {
         System.out.println("SKW SHOT " + name);
+        Shot.take(name);
     }
 }

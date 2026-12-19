@@ -32,15 +32,8 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri imagemagick
           Xvfb :99 -screen 0 854x480x24 & export DISPLAY=:99
           mkdir shots
-          gradle runClient --no-daemon -Paudit -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API > run.log 2>&1 &
-          GAME=$!
-          while kill -0 $GAME 2>/dev/null; do
-            for name in $(grep -oP 'SKW SHOT \K\w+' run.log || true); do
-              [ -f shots/$name.png ] || import -window root shots/$name.png
-            done
-            sleep 1
-          done
-          wait $GAME || { cat run.log; exit 1; }
+          gradle runClient --no-daemon -Paudit -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API > run.log 2>&1 || { cat run.log; exit 1; }
+          cp run/skwshots/*.png shots/ 2>/dev/null || true
           grep -q "SKW AUDIT OK" run.log || { cat run.log; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
@@ -75,7 +68,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: zrzuty-1.21.11
+          pattern: zrzuty-1.21.4
           path: shots
           merge-multiple: true
       - name: Publikacja
