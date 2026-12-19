@@ -118,7 +118,7 @@ public final class Config {
         def("mode", 1);
         def("spacing", 2);
         def("pmode", 1);
-        def("menukey", 0);
+        def("menukey", 1);
         def("kvol", 80);
         def("ksel", 0);
         def("hsel", 0);
