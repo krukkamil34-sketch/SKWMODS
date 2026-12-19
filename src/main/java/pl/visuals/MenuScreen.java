@@ -215,7 +215,7 @@ public class MenuScreen extends ThemedScreen {
                 Draw.argb(alpha, Draw.mix(Config.get("background"), 0x000000, 0.3f)));
         g.fillGradient(0, 2, w, 30, Draw.argb(44, Draw.accent(0.2f)), Draw.argb(0, Draw.accent(0.2f)));
         TitleArt.logo(g, 14, 7, 2f, Draw.accent(0.4f));
-        Draw.label(g, "v" + VERSION + " · " + VisualsMod.MENU_KEYS[Config.get("menukey")], 14, 23, 92, grey);
+        Draw.label(g, "v" + VERSION.split("\\+")[0] + " · " + VisualsMod.MENU_KEYS[Config.get("menukey")].replace(" (tap)", ""), 14, 23, 100, grey);
 
         boolean searching = search.length() > 0;
         float targetY = -40;
