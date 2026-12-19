@@ -67,3 +67,23 @@ jobs:
           name: SKW MODS build ${{ github.run_number }}
           files: jars/*.jar
           fail_on_unmatched_files: true
+  shots:
+    # Zrzuty ekranu z gry trafiaja na gałąź "screenshots", zeby mozna je bylo obejrzec w repozytorium
+    needs: build
+    if: ${{ !cancelled() && github.ref_type == 'branch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: zrzuty-1.21.11
+          path: shots
+          merge-multiple: true
+      - name: Publikacja
+        run: |
+          ls -la shots || exit 0
+          cd shots
+          git init -q -b screenshots
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "zrzuty z builda ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" screenshots
