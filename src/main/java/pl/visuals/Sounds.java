@@ -1,7 +1,7 @@
 package pl.visuals;
 
-import com.mojang.blaze3d.audio.OggAudioStream;
 import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,6 +25,7 @@ import javax.sound.sampled.Clip;
 import javax.sound.sampled.FloatControl;
 import javax.sound.sampled.LineEvent;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.sounds.JOrbisAudioStream;
 
 /**
  * Dzwieki przy zabiciu i trafieniu. Pliki .wav i .ogg z config/skwmods/sounds/kill oraz /hit;
@@ -140,12 +141,16 @@ final class Sounds {
     private static Decoded decode(Path path) throws Exception {
         if (path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ogg")) {
             try (InputStream in = new BufferedInputStream(Files.newInputStream(path));
-                 OggAudioStream ogg = new OggAudioStream(in)) {
+                 JOrbisAudioStream ogg = new JOrbisAudioStream(in)) {
                 AudioFormat format = ogg.getFormat();
-                ByteBuffer buffer = ogg.readAll();
-                byte[] data = new byte[buffer.remaining()];
-                buffer.get(data);
-                return new Decoded(data, format);
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                ByteBuffer chunk;
+                while ((chunk = ogg.read(8192)).hasRemaining()) {
+                    byte[] part = new byte[chunk.remaining()];
+                    chunk.get(part);
+                    out.write(part);
+                }
+                return new Decoded(out.toByteArray(), format);
             }
         }
         try (AudioInputStream in = AudioSystem.getAudioInputStream(path.toFile())) {
