@@ -18,6 +18,14 @@ final class Gfx {
         g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, 0f, 0f, w, h, w, h);
     }
 
+    static void rotate(GuiGraphics g, float degrees) {
+        g.pose().rotate((float) Math.toRadians(degrees));
+    }
+
+    static void scale(GuiGraphics g, float sx, float sy) {
+        g.pose().scale(sx, sy);
+    }
+
     static void pop(GuiGraphics g) {
         g.pose().popMatrix();
     }

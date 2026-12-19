@@ -18,6 +18,14 @@ final class Gfx {
         g.blit(RenderType::guiTextured, TEXTURE, 0, 0, 0f, 0f, w, h, w, h);
     }
 
+    static void rotate(GuiGraphics g, float degrees) {
+        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(degrees));
+    }
+
+    static void scale(GuiGraphics g, float sx, float sy) {
+        g.pose().scale(sx, sy, 1f);
+    }
+
     static void pop(GuiGraphics g) {
         g.pose().popPose();
     }
