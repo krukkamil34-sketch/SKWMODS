@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "skwmodsfreelook",
+  "version": "${version}",
+  "name": "SKWMODS FREELOOK",
+  "description": "Freelook: obracasz kamerę bez obracania postaci. Klawisz wybierzesz w Opcje - Sterowanie.",
+  "environment": "client",
+  "entrypoints": { "client": ["pl.skw.freelook.FreelookMod"] },
+  "mixins": ["skwmodsfreelook.mixins.json"],
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "${mc}", "fabric-api": "*", "java": ">=21" }
+}
