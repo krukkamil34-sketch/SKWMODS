@@ -65,7 +65,7 @@ final class TitleArt {
                         } else if (pass == 1) {
                             g.fill(cx - 2, cy - 2, cx + CELL + 2, cy + CELL + 2, 0xFF12052A);
                         } else {
-                            block(g, cx, cy, col + x, y);
+                            block(g, cx, cy, col + x, y, 0x923CF2);
                         }
                     }
                 }
@@ -75,10 +75,31 @@ final class TitleArt {
         Gfx.pop(g);
     }
 
-    private static void block(GuiGraphics g, int x, int y, int gx, int gy) {
+    /** Maly napis SKWMODS (do naglowka menu), kolor wg motywu. */
+    static void logo(GuiGraphics g, int x, int y, float cell, int base) {
+        Gfx.push(g, x, y, cell / CELL);
+        for (int pass = 1; pass < 3; pass++) {
+            int col = 0;
+            for (int letter : LETTERS) {
+                String[] rows = FONT[letter];
+                for (int ry = 0; ry < rows.length; ry++) {
+                    for (int rx = 0; rx < 5; rx++) {
+                        if (rows[ry].charAt(rx) != '#') continue;
+                        int cx = (col + rx) * CELL, cy = ry * CELL;
+                        if (pass == 1) g.fill(cx - 2, cy - 2, cx + CELL + 2, cy + CELL + 2, 0xFF0A0A14);
+                        else block(g, cx, cy, col + rx, ry, base);
+                    }
+                }
+                col += 6;
+            }
+        }
+        Gfx.pop(g);
+    }
+
+    private static void block(GuiGraphics g, int x, int y, int gx, int gy, int base) {
         int hash = (gx * 73856093) ^ (gy * 19349663);
         int noise = ((hash >> 3) & 15) - 8;
-        int r = clamp(0x92 + noise), gr = clamp(0x3C + noise), b = clamp(0xF2 + noise);
+        int r = clamp(((base >> 16) & 255) + noise), gr = clamp(((base >> 8) & 255) + noise), b = clamp((base & 255) + noise);
         g.fill(x, y, x + CELL, y + CELL, 0xFF000000 | (r << 16) | (gr << 8) | b);
         g.fill(x, y, x + CELL, y + 1, 0xFF000000 | (clamp(r + 40) << 16) | (clamp(gr + 40) << 8) | clamp(b + 30));
         g.fill(x, y, x + 1, y + CELL, 0xFF000000 | (clamp(r + 28) << 16) | (clamp(gr + 28) << 8) | clamp(b + 20));

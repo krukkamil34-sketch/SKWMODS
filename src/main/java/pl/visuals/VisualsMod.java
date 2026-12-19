@@ -21,7 +21,11 @@ import net.minecraft.world.entity.LivingEntity;
 import org.lwjgl.glfw.GLFW;
 
 public class VisualsMod implements ClientModInitializer {
+    public static final String[] MENU_KEYS = {"Lewy Shift (tap)", "Prawy Shift", "Prawy Ctrl", "Insert", "Prawy Alt"};
+    private static final int[] MENU_CODES = {GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT,
+            GLFW.GLFW_KEY_RIGHT_CONTROL, GLFW.GLFW_KEY_INSERT, GLFW.GLFW_KEY_RIGHT_ALT};
     private boolean menuKeyWasDown, f8Was;
+    private long menuKeyDownAt;
 
     public static boolean isKeyDown(int key) {
         return GLFW.glfwGetKey(GLFW.glfwGetCurrentContext(), key) == GLFW.GLFW_PRESS;
@@ -98,8 +102,14 @@ public class VisualsMod implements ClientModInitializer {
     }
 
     private void tick(Minecraft mc) {
-        boolean down = isKeyDown(GLFW.GLFW_KEY_RIGHT_SHIFT);
-        if (down && !menuKeyWasDown) {
+        int menuKey = Config.get("menukey");
+        boolean down = isKeyDown(MENU_CODES[menuKey]);
+        long nowMs = System.currentTimeMillis();
+        if (down && !menuKeyWasDown) menuKeyDownAt = nowMs;
+        // Lewy Shift otwiera menu dopiero po krotkim kliknieciu, zeby skradanie (trzymanie) go nie wywolywalo
+        boolean fire = menuKey == 0 ? !down && menuKeyWasDown && nowMs - menuKeyDownAt < 250
+                : down && !menuKeyWasDown;
+        if (fire) {
             if (mc.screen == null) mc.setScreen(new MenuScreen());
             else if (mc.screen instanceof MenuScreen menu) menu.onClose();
         }

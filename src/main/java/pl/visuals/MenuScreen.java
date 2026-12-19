@@ -59,6 +59,7 @@ public class MenuScreen extends ThemedScreen {
     private final StringBuilder search = new StringBuilder();
     private final boolean[] keys = new boolean[GLFW.GLFW_KEY_LAST + 1];
     private float open;
+    private float pillY = -100;
     private boolean closing;
     private long last = System.currentTimeMillis(), toastUntil, backspaceAt, pageStart;
     private int pageKey = -1;
@@ -203,25 +204,38 @@ public class MenuScreen extends ThemedScreen {
         int grey = Draw.argb(255, Draw.mix(Config.get("text"), Config.get("background"), 0.4f));
         hoverInfo = "";
 
+        // Miekka poswiata wokol panelu
+        for (int i = 4; i >= 1; i--) {
+            Draw.round(g, -i * 2, -i * 2, w + i * 4, h + i * 4, radius + i * 2, Draw.argb(12 + (5 - i) * 4, Draw.accent(0.5f)));
+        }
         Draw.round(g, -1, -1, w + 2, h + 2, radius + 1, Draw.argb(alpha, Draw.accent(0.5f)));
         Draw.round(g, 0, 0, w, h, radius, Draw.argb(alpha, Config.get("background")));
         Draw.gradient(g, radius, 0, w - radius * 2, 2, 255);
         Draw.round(g, 6, 32, SIDE_W + 4, h - 38, radius / 2 + 2,
                 Draw.argb(alpha, Draw.mix(Config.get("background"), 0x000000, 0.3f)));
-        Draw.text(g, "SKW MODS", 14, 9, Draw.argb(255, Draw.accent(0)));
-        Draw.label(g, "v" + VERSION, 14, 20, 90, grey);
+        g.fillGradient(0, 2, w, 30, Draw.argb(44, Draw.accent(0.2f)), Draw.argb(0, Draw.accent(0.2f)));
+        TitleArt.logo(g, 14, 7, 2f, Draw.accent(0.4f));
+        Draw.label(g, "v" + VERSION + " · " + VisualsMod.MENU_KEYS[Config.get("menukey")], 14, 23, 92, grey);
 
         boolean searching = search.length() > 0;
+        float targetY = -40;
+        for (int s2 = 0; s2 < Config.CATEGORIES.length; s2++) {
+            if (!searching && Config.get("cat" + s2) == category) targetY = 36 + s2 * 21;
+        }
+        if (pillY < -90) pillY = targetY;
+        pillY += (targetY - pillY) * Math.min(1f, 0.3f * Config.get("animSpeed") / 100f);
+        if (!searching) {
+            int py = Math.round(pillY);
+            Draw.round(g, 8, py, SIDE_W, 19, radius / 2 + 2, Draw.argb(255, Draw.accent(py / 210f)));
+            g.fill(8, py + 4, 10, py + 15, 0xFFFFFFFF);
+        }
         for (int slot = 0; slot < Config.CATEGORIES.length; slot++) {
             int id = Config.get("cat" + slot), y = 36 + slot * 21;
             boolean active = id == category && !searching;
             float t = hover.getOrDefault(slot, 0f);
             t += ((hovered(8, y, SIDE_W, 19) ? 1f : 0f) - t) * 0.25f;
             hover.put(slot, t);
-            if (active) {
-                Draw.round(g, 8, y, SIDE_W, 19, radius / 2 + 2, Draw.argb(255, Draw.accent(slot / 10f)));
-                g.fill(8, y + 4, 10, y + 15, 0xFFFFFFFF);
-            } else if (t > 0.02f) {
+            if (!active && t > 0.02f) {
                 Draw.round(g, 8, y, SIDE_W, 19, radius / 2 + 2, Draw.argb((int) (t * 200), Config.get("button")));
             }
             if (minecraft.level != null) {
@@ -445,6 +459,8 @@ public class MenuScreen extends ThemedScreen {
 
     private List<Row> settingRows() {
         List<Row> rows = new ArrayList<>();
+        rows.add(value("Klawisz menu", () -> VisualsMod.MENU_KEYS[Config.get("menukey")], -1,
+                d -> Config.set("menukey", cycle(Config.get("menukey"), d, VisualsMod.MENU_KEYS.length))));
         rows.add(value("Preset efektów", () -> Config.PRESET_NAMES[presetIndex], -1, d -> {
             presetIndex = cycle(presetIndex, d, Config.PRESET_NAMES.length);
             Config.preset(presetIndex);

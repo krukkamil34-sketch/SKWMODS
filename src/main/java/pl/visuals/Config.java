@@ -118,6 +118,7 @@ public final class Config {
         def("mode", 1);
         def("spacing", 2);
         def("pmode", 1);
+        def("menukey", 0);
         def("kvol", 80);
         def("ksel", 0);
         def("hsel", 0);
@@ -200,6 +201,7 @@ public final class Config {
         clamp("animSpeed", 25, 300);
         clamp("spacing", 0, 10);
         clamp("pmode", 0, 3);
+        clamp("menukey", 0, 4);
         clamp("kvol", 0, 100);
         clamp("ksel", 0, 99);
         clamp("hsel", 0, 99);
