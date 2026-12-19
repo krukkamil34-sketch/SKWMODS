@@ -8,8 +8,12 @@ import java.util.Properties;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -179,6 +183,51 @@ final class Elements {
                 (e, mc, s) -> custom(e, 104, 14, (g, m, el) -> Overlay.healthBar(g, m, el, s)));
         add(Config.Option.WATERMARK, Anchor.FIXED, 1f, 0.99f,
                 (e, mc, s) -> custom(e, Draw.width("SKW MODS") + 6, 13, Elements::watermark));
+
+        // HUD Extras
+        add(Config.Option.DIRHUD, Anchor.FIXED, 0.5f, 0.1f,
+                (e, mc, s) -> custom(e, 72, 34, (g, m, el) -> HudExtras.direction(g, m, el)));
+        add(Config.Option.LIGHT, Anchor.TOP_LEFT, 0, 0,
+                (e, mc, s) -> custom(e, 98, 15, (g, m, el) -> HudExtras.light(g, m, el, s)));
+        add(Config.Option.FPSGRAPH, Anchor.TOP_LEFT, 0, 0,
+                (e, mc, s) -> custom(e, 128, 30, (g, m, el) -> HudExtras.fpsGraph(g, m, el)));
+        add(Config.Option.MEMGRAPH, Anchor.TOP_LEFT, 0, 0,
+                (e, mc, s) -> custom(e, 128, 30, (g, m, el) -> HudExtras.memGraph(g, m, el)));
+        add(Config.Option.WORLDAGE, Anchor.TOP_RIGHT, 0, 0, (e, mc, s) -> {
+            long t = s || mc.level == null ? 123456 : mc.level.getGameTime();
+            return text(e, String.format("Wiek świata: %d dni %d h", t / 24000, t % 24000 / 1000));
+        });
+        add(Config.Option.CHUNKS, Anchor.TOP_RIGHT, 0, 0, (e, mc, s) -> {
+            BlockPos pos = s || mc.player == null ? new BlockPos(100, 64, -200) : mc.player.blockPosition();
+            return text(e, "Chunk: " + (pos.getX() >> 4) + ", " + (pos.getZ() >> 4),
+                    "W chunku: " + (pos.getX() & 15) + ", " + pos.getY() + ", " + (pos.getZ() & 15));
+        });
+        add(Config.Option.ENTCOUNT, Anchor.TOP_RIGHT, 0, 0, (e, mc, s) -> {
+            int all = s ? 48 : 0, living = s ? 12 : 0, items = s ? 5 : 0;
+            if (!s && mc.level != null) {
+                for (Entity entity : mc.level.entitiesForRendering()) {
+                    all++;
+                    if (entity instanceof LivingEntity) living++;
+                    else if (entity instanceof ItemEntity) items++;
+                }
+            }
+            return text(e, "Encje: " + all, "Moby: " + living + "  Przedmioty: " + items);
+        });
+        add(Config.Option.BLOCKCOUNT, Anchor.TOP_LEFT, 0, 0, (e, mc, s) -> {
+            if (s || mc.player == null) return text(e, "Blok: Cobblestone", "W ekwipunku: 640 (10 st.)");
+            ItemStack held = mc.player.getMainHandItem();
+            if (held.isEmpty()) return text(e, "Blok: brak w ręce");
+            int total = 0;
+            for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+                ItemStack item = mc.player.getInventory().getItem(i);
+                if (item.is(held.getItem())) total += item.getCount();
+            }
+            int stack = Math.max(1, held.getMaxStackSize());
+            return text(e, "Blok: " + held.getHoverName().getString(),
+                    "W ekwipunku: " + total + " (" + total / stack + " st. + " + total % stack + ")");
+        });
+        add(Config.Option.MIRROR, Anchor.FIXED, 0.01f, 0.35f,
+                (e, mc, s) -> custom(e, 40, 92, (g, m, el) -> HudExtras.mirror(g, m, el)));
     }
 
     static Element byOption(Config.Option option) {

@@ -46,7 +46,34 @@ public final class Config {
         LANDCAM("Kamera przy lądowaniu", true), SESSION("Session Info", false), WORLDINFO("World Info", false),
         DIRARROW("Strzałka kierunku", false), INVPREVIEW("Podgląd ekwipunku", false),
         COOLDOWN("Cooldown HUD", false), TITLEBG("Własny ekran tytułowy", true),
-        FREELOOK("Freelook", true), SCREENANIM("Animacje ekranów", true);
+        FREELOOK("Freelook", true), SCREENANIM("Animacje ekranów", true),
+
+        // Player Visuals
+        CHAMS("Player Chams", false), PLAYEROUTLINE("Player Outline", false), FAKESHADOW("Fake Shadow", false),
+        MIRROR("Mirror Player", false), SILHOUETTE("Player Silhouette", false), ANIMSKIN("Animated Skin", false),
+        DISSOLVE("Dissolve Effect", false), SPAWNANIM("Spawn Animation", false),
+        // World Visuals
+        COLORFOG("Colored Fog", false), SUNRAYS("Sun Rays", false), BUBBLES("Underwater Bubbles", false),
+        LAVAGLOW("Lava Glow", false), NETHERSKY("Custom Nether Sky", false), ENDSKY("End Sky Customizer", false),
+        AMBIENT("Ambient Particles", false), BLOCKHL("Block Highlight", false),
+        // Animacje
+        SMOOTHINV("Smooth Inventory", true), SMOOTHHOTBAR("Smooth Hotbar Switching", true),
+        MENUTRANS("Menu Transition", true), BTNANIM("Animated Buttons", true),
+        SMOOTHHP("Smooth Health Change", false), SMOOTHBOSS("Smooth Boss Bar", false),
+        CHATANIM("Animated Chat Messages", false),
+        // Item Visuals
+        ENCHCOLOR("Item Enchantment Color", false), RARITYBORDER("Item Rarity Border", false),
+        NAMEBG("Item Name Background", false), TOOLTIP("Custom Item Tooltip", false),
+        TOOLTIPANIM("Animated Item Tooltip", false), DURABAR("Item Durability Bar Color", false),
+        MAPFRAME("Custom Map Frame", false), BOOKGUI("Custom Book GUI", false),
+        // HUD Extras
+        DIRHUD("Direction HUD", false), WORLDAGE("World Age HUD", false), LIGHT("Light Level HUD", false),
+        CHUNKS("Chunk Border HUD", false), ENTCOUNT("Entity Counter", false), BLOCKCOUNT("Block Counter", false),
+        FPSGRAPH("FPS Graph", false), MEMGRAPH("Memory Graph", false),
+        // Bardziej nietypowe
+        RETRO("Retro Mode", false), PIXELFILTER("Pixel Filter", false), VIGNETTE("Vignette Customizer", false),
+        COLORBLIND("Color Blind Modes", false), CRT("CRT Effect", false), NVTINT("Night Vision Tint", false),
+        SCREENBORDER("Screenshot Border", false), CINEMATIC("Cinematic Bars", false);
 
         public final String label;
         public boolean on;
@@ -63,7 +90,8 @@ public final class Config {
 
     public static final String[] MODE_NAMES = {"Static Color", "Two Color Gradient", "Animated Gradient",
             "Rainbow Mode", "RGB Mode"};
-    public static final String[] CATEGORIES = {"Visuals", "HUD", "Colors", "Animations", "Interface", "Settings"};
+    public static final String[] CATEGORIES = {"Visuals", "Gracz", "Świat", "Animacje", "Przedmioty", "HUD",
+            "Specjalne", "Kolory", "Interfejs", "Ustawienia"};
     public static final String[] THEMES = {"Purple", "Ocean", "Green", "Pink", "Red"};
     // glowny, drugi, tlo, przyciski, zaznaczenie, tekst
     private static final int[][] THEME_COLORS = {
@@ -97,6 +125,12 @@ public final class Config {
         def("density", 100);
         def("profile", 1);
         for (int i = 0; i < CATEGORIES.length; i++) def("cat" + i, i);
+        // Sila, kolor i tryb kazdej funkcji (uzywane przez nowe efekty)
+        for (Option o : Option.values()) {
+            def("i." + o.name(), 100);
+            def("c." + o.name(), Fx.defaultColor(o));
+            def("m." + o.name(), 0);
+        }
     }
 
     private static void def(String key, int value) {
@@ -170,11 +204,30 @@ public final class Config {
         clamp("density", 10, 300);
         clamp("profile", 1, 3);
         for (int i = 0; i < CATEGORIES.length; i++) clamp("cat" + i, 0, CATEGORIES.length - 1);
+        for (Option o : Option.values()) {
+            clamp("i." + o.name(), 10, 200);
+            clamp("c." + o.name(), 0, Fx.COLOR_NAMES.length - 1);
+            clamp("m." + o.name(), 0, 9);
+        }
+        fixCategories();
         hitColor = index(p, "hitColor", hitColor, COLORS.length);
         crosshairColor = index(p, "crosshairColor", crosshairColor, COLORS.length);
         crosshairStyle = index(p, "crosshairStyle", crosshairStyle, CROSSHAIR_NAMES.length);
         coordStyle = index(p, "coordStyle", coordStyle, COORD_NAMES.length);
         Elements.load(p);
+    }
+
+    /** Kazda kategoria ma byc w menu dokladnie raz; stary plik mial tylko 6 pozycji. */
+    private static void fixCategories() {
+        boolean[] used = new boolean[CATEGORIES.length];
+        boolean ok = true;
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            int id = get("cat" + i);
+            if (used[id]) ok = false;
+            used[id] = true;
+        }
+        if (ok) return;
+        for (int i = 0; i < CATEGORIES.length; i++) set("cat" + i, i);
     }
 
     private static void clamp(String key, int min, int max) {
@@ -184,22 +237,27 @@ public final class Config {
     public static final String[] PRESET_NAMES = {"Minimalny", "PvP", "Efekty", "Wszystko"};
     public static final Set<Option> PARTICLE_OPTIONS = EnumSet.of(Option.ORBIT, Option.SOULFX, Option.FOOTSTEP,
             Option.STARTRAIL, Option.HEARTAURA, Option.ELECTRIC, Option.FIREFLIES, Option.GALAXY, Option.TRAILAURA,
-            Option.ITEMGLOW, Option.BREAKOVERLAY, Option.TRAIL, Option.HEARTS, Option.BODYGLOW);
+            Option.ITEMGLOW, Option.BREAKOVERLAY, Option.TRAIL, Option.HEARTS, Option.BODYGLOW,
+            Option.FAKESHADOW, Option.SILHOUETTE, Option.ANIMSKIN, Option.DISSOLVE, Option.SPAWNANIM,
+            Option.BUBBLES, Option.AMBIENT, Option.BLOCKHL, Option.CHUNKS);
 
     public static void preset(int index) {
         Set<Option> on = switch (index) {
-            case 0 -> EnumSet.of(Option.FPS, Option.CPS, Option.COORDS);
+            case 0 -> EnumSet.of(Option.FPS, Option.CPS, Option.COORDS, Option.BTNANIM, Option.MENUTRANS);
             case 1 -> EnumSet.of(Option.FPS, Option.CPS, Option.KEYS, Option.ARMOR, Option.POTION, Option.TARGET,
                     Option.COMBO, Option.HITCOLOR, Option.DAMAGE, Option.HIT, Option.CRITFX, Option.TOTEMANIM,
                     Option.TOTEMS, Option.ARROWS, Option.PING, Option.COOLDOWN);
             case 2 -> EnumSet.of(Option.FPS, Option.WATERMARK, Option.ORBIT, Option.STARTRAIL, Option.TRAILAURA,
                     Option.FIREFLIES, Option.GALAXY, Option.ITEMGLOW, Option.WATERFX, Option.JUMPFX, Option.LANDFX,
                     Option.SPRINTFX, Option.BREAKFX, Option.TPFX, Option.LEAVES, Option.PORTALFX, Option.CHESTLINE,
-                    Option.LANDCAM);
+                    Option.LANDCAM, Option.SPAWNANIM, Option.BUBBLES, Option.AMBIENT, Option.BLOCKHL,
+                    Option.SMOOTHHOTBAR, Option.BTNANIM, Option.MENUTRANS, Option.SMOOTHINV);
             default -> {
                 Set<Option> all = EnumSet.allOf(Option.class);
                 all.removeAll(EnumSet.of(Option.FULLBRIGHT, Option.WATER, Option.SPRINT, Option.LOWFIRE,
                         Option.FONT, Option.CURSOR));
+                // Filtry calego ekranu zmieniaja obraz, wiec nie wchodza do "Wszystko"
+                all.removeAll(Fx.SCREEN_FILTERS);
                 yield all;
             }
         };

@@ -10,28 +10,46 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 
+/** Menu moda (prawy Shift): kategorie z ikonami, karty funkcji, suwaki, opisy i szukajka. */
 public class MenuScreen extends ThemedScreen {
-    // Kolejnosc jak Config.CATEGORIES
+    static final int W = 460, H = 276, SIDE_W = 104, CX = 120, CW = 332, TOP = 36, BOTTOM = 238;
+    // Indeksy jak Config.CATEGORIES
+    static final int VISUALS = 0, PLAYER = 1, WORLD = 2, ANIM = 3, ITEMS = 4, HUDCAT = 5, SPECIAL = 6, COLORS = 7,
+            INTERFACE = 8, SETTINGS = 9;
+
     private static final Config.Option[][] MODULES = {
             {HITCOLOR, HIT, KILL, DAMAGE, FULLBRIGHT, LOWFIRE, WATER, ZOOM, CROSSHAIR, TRAIL, HAT, BODYGLOW,
                     OUTLINE, WATERFX, HEARTS, JUMPFX, LANDFX, SPRINTFX, HURTFX, BREAKFX, CRITFX, TPFX, XPFX,
                     RAINFX, LEAVES, CRYSTALFX, PORTALFX, CHESTLINE, CHESTFX, ELYTRAFX, ENCHGLOW, ORBIT, SOULFX,
                     FOOTSTEP, STARTRAIL, HEARTAURA, ELECTRIC, FIREFLIES, GALAXY, TRAILAURA, ITEMGLOW, BREAKOVERLAY},
+            {CHAMS, PLAYEROUTLINE, FAKESHADOW, MIRROR, SILHOUETTE, ANIMSKIN, DISSOLVE, SPAWNANIM},
+            {COLORFOG, SUNRAYS, BUBBLES, LAVAGLOW, NETHERSKY, ENDSKY, AMBIENT, BLOCKHL},
+            {SMOOTHINV, SMOOTHHOTBAR, MENUTRANS, BTNANIM, SMOOTHHP, SMOOTHBOSS, CHATANIM, HANDSWAY, SWORDANIM, EATANIM, CROUCHANIM, CAMERA, FREELOOK, LANDCAM, TOTEMANIM, SCREENSHOT, SLOTFX, XPBAR, ADVFX},
+            {ENCHCOLOR, RARITYBORDER, NAMEBG, TOOLTIP, TOOLTIPANIM, DURABAR, MAPFRAME, BOOKGUI},
             {FPS, CPS, RAM, COORDS, KEYS, ARMOR, POTION, TARGET, COMBO, COMPASS, CLOCK, BIOME, PING, WORLDTIME,
                     WEATHER, ARROWS, TOTEMS, HEALTHBAR, SPRINT, WATERMARK, DURABILITY, DMGNUM, SESSION, WORLDINFO,
-                    DIRARROW, INVPREVIEW, COOLDOWN},
+                    DIRARROW, INVPREVIEW, COOLDOWN, DIRHUD, WORLDAGE, LIGHT, CHUNKS, ENTCOUNT, BLOCKCOUNT, FPSGRAPH, MEMGRAPH},
+            {RETRO, PIXELFILTER, VIGNETTE, COLORBLIND, CRT, NVTINT, SCREENBORDER, CINEMATIC},
             {},
-            {HANDSWAY, SWORDANIM, EATANIM, CROUCHANIM, CAMERA, FREELOOK, LANDCAM, TOTEMANIM, SCREENSHOT, SLOTFX, XPBAR, ADVFX},
             {CURSOR, SCREENANIM, TITLEBG, PAUSEANIM, TITLEANIM, INVDECO, NOTIFY, BLUR, FONT},
             {},
     };
 
-    private record Row(String label, Config.Option option, Supplier<String> value, int swatch, IntConsumer action) {}
+    private record Slider(String key, int min, int max, int by) {}
+
+    private record Row(String label, Config.Option option, Supplier<String> value, int swatch, IntConsumer action,
+                       Slider slider) {}
 
     private static final String[] PMODES = {"Kolor motywu", "Tęcza", "Losowe", "Zależne od czasu"};
+    private static final String VERSION = FabricLoader.getInstance().getModContainer("skwmods")
+            .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
+    private static ItemStack[] icons;
     private static int presetIndex;
     private static int category;
     private static Config.Option details;
@@ -42,8 +60,9 @@ public class MenuScreen extends ThemedScreen {
     private final boolean[] keys = new boolean[GLFW.GLFW_KEY_LAST + 1];
     private float open;
     private boolean closing;
-    private long last = System.currentTimeMillis(), toastUntil, backspaceAt;
-    private String toast = "";
+    private long last = System.currentTimeMillis(), toastUntil, backspaceAt, pageStart;
+    private int pageKey = -1;
+    private String toast = "", hoverInfo = "", dragKey;
     private int scroll, maxScroll;
 
     public MenuScreen() {
@@ -143,16 +162,15 @@ public class MenuScreen extends ThemedScreen {
         }
         if (!closing) typing(now);
 
-        int w = 400, h = 232;
-        float scale = Math.min(Config.get("guiScale") / 100f, Math.min((width - 8f) / w, (height - 8f) / h));
+        float scale = Math.min(Config.get("guiScale") / 100f, Math.min((width - 8f) / W, (height - 8f) / H));
         float eased = 1 - (1 - open) * (1 - open) * (1 - open);
         float shown = scale * (0.85f + 0.15f * eased);
-        float left = (width - w * shown) / 2, top = (height - h * shown) / 2;
+        float left = (width - W * shown) / 2, top = (height - H * shown) / 2;
         input((int) ((mouseX - left) / shown), (int) ((mouseY - top) / shown));
         if (closing) click = rightClick = false;
 
         Gfx.push(g, left, top, shown);
-        panel(g, w, h);
+        panel(g, W, H, now);
         Gfx.pop(g);
 
         if (now < toastUntil) {
@@ -163,84 +181,144 @@ public class MenuScreen extends ThemedScreen {
         }
     }
 
-    private void panel(GuiGraphics g, int w, int h) {
+    private static ItemStack[] icons() {
+        if (icons == null) {
+            icons = new ItemStack[]{new ItemStack(Items.NETHER_STAR), new ItemStack(Items.PLAYER_HEAD),
+                    new ItemStack(Items.GRASS_BLOCK), new ItemStack(Items.CLOCK), new ItemStack(Items.DIAMOND_SWORD),
+                    new ItemStack(Items.COMPASS), new ItemStack(Items.ENDER_EYE), new ItemStack(Items.PAINTING),
+                    new ItemStack(Items.WRITABLE_BOOK), new ItemStack(Items.REDSTONE)};
+        }
+        return icons;
+    }
+
+    private static int enabled(int id) {
+        int n = 0;
+        for (Config.Option o : MODULES[id]) if (o.on) n++;
+        return n;
+    }
+
+    private void panel(GuiGraphics g, int w, int h, long now) {
         int radius = Config.get("radius"), alpha = Config.get("opacity") * 255 / 100;
         int text = Draw.argb(255, Config.get("text"));
         int grey = Draw.argb(255, Draw.mix(Config.get("text"), Config.get("background"), 0.4f));
+        hoverInfo = "";
 
         Draw.round(g, -1, -1, w + 2, h + 2, radius + 1, Draw.argb(alpha, Draw.accent(0.5f)));
         Draw.round(g, 0, 0, w, h, radius, Draw.argb(alpha, Config.get("background")));
         Draw.gradient(g, radius, 0, w - radius * 2, 2, 255);
-        Draw.text(g, "SKW MODS", 12, 10, Draw.argb(255, Draw.accent(0)));
+        Draw.round(g, 6, 32, SIDE_W + 4, h - 38, radius / 2 + 2,
+                Draw.argb(alpha, Draw.mix(Config.get("background"), 0x000000, 0.3f)));
+        Draw.text(g, "SKW MODS", 14, 9, Draw.argb(255, Draw.accent(0)));
+        Draw.label(g, "v" + VERSION, 14, 20, 90, grey);
 
+        boolean searching = search.length() > 0;
         for (int slot = 0; slot < Config.CATEGORIES.length; slot++) {
-            int id = Config.get("cat" + slot), y = 30 + slot * 24;
-            boolean active = id == category && search.length() == 0;
+            int id = Config.get("cat" + slot), y = 36 + slot * 21;
+            boolean active = id == category && !searching;
             float t = hover.getOrDefault(slot, 0f);
-            t += ((hovered(8, y, 80, 20) ? 1f : 0f) - t) * 0.25f;
+            t += ((hovered(8, y, SIDE_W, 19) ? 1f : 0f) - t) * 0.25f;
             hover.put(slot, t);
-            if (active) Draw.round(g, 8, y, 80, 20, radius / 2 + 2, Draw.argb(255, Draw.accent(slot / 6f)));
-            else if (t > 0.02f) Draw.round(g, 8, y, 80, 20, radius / 2 + 2, Draw.argb((int) (t * 200), Config.get("button")));
-            Draw.label(g, Config.CATEGORIES[id], 15 + Math.round(t * 3), y + 6, 70, active ? text : grey);
-            if (pressed(8, y, 80, 20) != 0) {
+            if (active) {
+                Draw.round(g, 8, y, SIDE_W, 19, radius / 2 + 2, Draw.argb(255, Draw.accent(slot / 10f)));
+                g.fill(8, y + 4, 10, y + 15, 0xFFFFFFFF);
+            } else if (t > 0.02f) {
+                Draw.round(g, 8, y, SIDE_W, 19, radius / 2 + 2, Draw.argb((int) (t * 200), Config.get("button")));
+            }
+            if (minecraft.level != null) {
+                g.renderItem(icons()[id], 13, y + 1);
+            } else {
+                Draw.round(g, 15, y + 4, 10, 10, 3, Draw.argb(255, Draw.accent(id / 10f)));
+            }
+            Draw.label(g, Config.CATEGORIES[id], 33 + Math.round(t * 2), y + 6, 54, active ? text : grey);
+            int count = MODULES[id].length == 0 ? 0 : enabled(id);
+            if (count > 0) {
+                String badge = String.valueOf(count);
+                Draw.label(g, badge, 8 + SIDE_W - 6 - Draw.width(badge), y + 6, 20, active ? text : grey);
+            }
+            if (pressed(8, y, SIDE_W, 19) != 0) {
                 category = id;
                 details = null;
                 search.setLength(0);
                 scroll = 0;
             }
         }
-        if (button(g, "Zamknij", 8, h - 24, 80, Config.get("text")) != 0) onClose();
+        if (button(g, "Zamknij", 8, h - 24, SIDE_W, Config.get("text")) != 0) onClose();
 
-        int x = 96, cw = w - x - 8;
-        Draw.round(g, x, 6, cw, 18, radius / 2, Draw.argb(255, Config.get("button")));
-        boolean blink = System.currentTimeMillis() / 500 % 2 == 0;
+        Draw.round(g, CX, 8, CW, 18, radius / 2, Draw.argb(255, Config.get("button")));
+        boolean blink = now / 500 % 2 == 0;
         Draw.label(g, search.length() == 0 ? "Szukaj funkcji... (zacznij pisać)" : search + (blink ? "_" : ""),
-                x + 7, 11, cw - 14, search.length() == 0 ? grey : text);
+                CX + 7, 13, CW - 14, search.length() == 0 ? grey : text);
 
-        if (details != null && search.length() == 0) {
-            module(g, x, cw, text);
-        } else if (search.length() > 0) {
+        int key = category + 20 * (details == null ? 0 : 1 + details.ordinal()) + (searching ? 100000 : 0);
+        if (key != pageKey) {
+            pageKey = key;
+            pageStart = now;
+        }
+
+        if (details != null && !searching) {
+            module(g, text);
+        } else if (searching) {
             List<Config.Option> found = new ArrayList<>();
             String query = plain(search.toString());
             for (Config.Option o : Config.Option.values()) if (plain(o.label).contains(query)) found.add(o);
-            cards(g, found, x, 30, cw, 8, text, grey);
+            cards(g, found, TOP, text, grey);
         } else if (MODULES[category].length == 0) {
-            rows(g, category == 2 ? colorRows() : settingRows(), x, 30, cw, 16, text);
-        } else if (category == 1) {
-            if (button(g, "Otwórz HUD Editor", x, 30, cw, Draw.accent(0.5f)) != 0) {
+            rows(g, category == COLORS ? colorRows() : settingRows(), TOP, text);
+        } else if (category == HUDCAT) {
+            if (button(g, "Otwórz HUD Editor", CX, TOP, CW, Draw.accent(0.5f)) != 0) {
                 minecraft.setScreen(new HudEditorScreen(this));
             }
-            cards(g, List.of(MODULES[1]), x, 52, cw, 7, text, grey);
+            cards(g, List.of(MODULES[HUDCAT]), TOP + 24, text, grey);
         } else {
-            cards(g, List.of(MODULES[category]), x, 30, cw, 8, text, grey);
+            cards(g, List.of(MODULES[category]), TOP, text, grey);
         }
+
+        // Plynne wejscie zawartosci po zmianie strony
+        float fade = Math.min(1f, (now - pageStart) / 170f);
+        if (fade < 1f) {
+            Draw.round(g, CX - 2, TOP - 2, CW + 4, BOTTOM - TOP + 6, radius / 2,
+                    Draw.argb(Math.round(235 * (1 - fade) * (1 - fade)), Config.get("background")));
+        }
+
+        // Stopka: opis funkcji pod kursorem albo podpowiedz, po prawej licznik wlaczonych
+        int total = 0, on = 0;
+        for (Config.Option o : Config.Option.values()) {
+            total++;
+            if (o.on) on++;
+        }
+        String counter = "Włączone: " + on + "/" + total;
+        Draw.label(g, counter, CX + CW - Draw.width(counter), h - 19, 110, grey);
+        Draw.label(g, hoverInfo.isEmpty() ? "Kliknij nazwę, aby otworzyć ustawienia" : hoverInfo, CX, h - 19,
+                CW - 118, hoverInfo.isEmpty() ? grey : text);
     }
 
     // Dwie kolumny; przewijanie po calych wierszach, wiec bez przycinania
-    private void cards(GuiGraphics g, List<Config.Option> list, int x, int y, int w, int visible, int text, int grey) {
+    private void cards(GuiGraphics g, List<Config.Option> list, int y, int text, int grey) {
+        int visible = (BOTTOM - y) / 26;
         maxScroll = Math.max(0, (list.size() + 1) / 2 - visible);
         scroll = Math.min(scroll, maxScroll);
-        int cardW = (w - 10) / 2, radius = Config.get("radius") / 2 + 1;
+        int cardW = (CW - 10) / 2, radius = Config.get("radius") / 2 + 1;
         for (int i = scroll * 2; i < Math.min(list.size(), (scroll + visible) * 2); i++) {
             Config.Option o = list.get(i);
-            int cx = x + (i % 2) * (cardW + 4), cy = y + ((i / 2) - scroll) * 24;
-            boolean over = hovered(cx, cy, cardW, 21);
-            Draw.round(g, cx, cy, cardW, 21, radius, Draw.argb(255,
+            int cx = CX + (i % 2) * (cardW + 4), cy = y + ((i / 2) - scroll) * 26;
+            boolean over = hovered(cx, cy, cardW, 23);
+            if (over) hoverInfo = Info.of(o);
+            Draw.round(g, cx, cy, cardW, 23, radius, Draw.argb(255,
                     over ? Draw.mix(Config.get("button"), Draw.accent(0.5f), 0.25f) : Config.get("button")));
-            Draw.label(g, o.label, cx + 7, cy + 7, cardW - 36, o.on ? text : grey);
-            toggle(g, o, cx + cardW - 25, cy + 5);
-            if (pressed(cx + cardW - 29, cy, 29, 21) != 0) {
+            if (o.on) Draw.round(g, cx, cy + 4, 3, 15, 1, Draw.argb(255, Draw.accent((i % 8) / 8f)));
+            Draw.label(g, o.label, cx + 9, cy + 8, cardW - 42, o.on ? text : grey);
+            toggle(g, o, cx + cardW - 26, cy + 6);
+            if (pressed(cx + cardW - 30, cy, 30, 23) != 0) {
                 o.on = !o.on;
                 Config.save();
                 toast(o.label + (o.on ? ": włączone" : ": wyłączone"));
-            } else if (pressed(cx, cy, cardW - 29, 21) != 0) {
+            } else if (pressed(cx, cy, cardW - 30, 23) != 0) {
                 details = o;
                 search.setLength(0);
                 scroll = 0;
             }
         }
-        scrollbar(g, x + w - 3, y, visible * 24 - 3, visible);
-        Draw.label(g, "Kliknij nazwę, aby otworzyć ustawienia", x, 224, w, grey);
+        scrollbar(g, CX + CW - 3, y, visible * 26 - 3, visible);
     }
 
     private void scrollbar(GuiGraphics g, int x, int y, int h, int visible) {
@@ -258,8 +336,9 @@ public class MenuScreen extends ThemedScreen {
         Draw.round(g, x + 1 + Math.round(t * 9), y + 1, 9, 9, 4, 0xFFFFFFFF);
     }
 
-    private void rows(GuiGraphics g, List<Row> rows, int x, int y, int w, int visibleHalf, int text) {
-        int visible = visibleHalf / 2;
+    private void rows(GuiGraphics g, List<Row> rows, int y, int text) {
+        int w = CW, x = CX;
+        int visible = Math.max(1, (BOTTOM + 6 - y) / 23);
         maxScroll = Math.max(0, rows.size() - visible);
         scroll = Math.min(scroll, maxScroll);
         for (int i = scroll; i < Math.min(rows.size(), scroll + visible); i++) {
@@ -267,7 +346,8 @@ public class MenuScreen extends ThemedScreen {
             int ry = y + (i - scroll) * 23;
             Draw.round(g, x, ry, w - 6, 20, Config.get("radius") / 2 + 1, Draw.argb(255, hovered(x, ry, w - 6, 20)
                     ? Draw.mix(Config.get("button"), Draw.accent(0.5f), 0.25f) : Config.get("button")));
-            Draw.label(g, row.label(), x + 7, ry + 6, w / 2, text);
+            Draw.label(g, row.label(), x + 7, ry + 6, w / 2 - 20, text);
+            int labelWidth = w - 6;
             if (row.option() != null) {
                 toggle(g, row.option(), x + w - 32, ry + 5);
             } else if (row.value() != null) {
@@ -277,18 +357,42 @@ public class MenuScreen extends ThemedScreen {
                 Draw.label(g, value, vx, ry + 6, w / 2 - 30, Draw.argb(255, Draw.accent(0.6f)));
                 if (row.swatch() >= 0) Draw.round(g, vx - 15, ry + 5, 10, 10, 3, Draw.argb(255, row.swatch()));
             }
-            int direction = pressed(x, ry, w - 6, 20);
+            if (row.slider() != null) {
+                Slider s = row.slider();
+                int tx = x + (w - 6) * 45 / 100, tw = (w - 6) * 30 / 100;
+                int span = Math.max(1, s.max() - s.min());
+                float frac = (Config.get(s.key()) - s.min()) / (float) span;
+                int filled = Math.round(tw * frac);
+                Draw.round(g, tx, ry + 8, tw, 4, 2, Draw.argb(255, 0x3A3A4E));
+                Draw.round(g, tx, ry + 8, Math.max(2, filled), 4, 2, Draw.argb(255, Draw.accent(frac)));
+                Draw.round(g, tx + filled - 4, ry + 5, 8, 10, 4, 0xFFFFFFFF);
+                if (click && hovered(tx - 5, ry, tw + 10, 20)) {
+                    dragKey = s.key();
+                    click = false;
+                }
+                if (s.key().equals(dragKey)) {
+                    if (mouseDown) {
+                        float f = Math.max(0f, Math.min(1f, (mx - tx) / (float) tw));
+                        int v = s.min() + Math.round(f * span / s.by()) * s.by();
+                        Config.set(s.key(), Math.max(s.min(), Math.min(s.max(), v)));
+                    } else {
+                        dragKey = null;
+                        Config.save();
+                    }
+                }
+                labelWidth = tx - 5 - x;
+            }
+            int direction = pressed(x, ry, labelWidth, 20);
             if (direction != 0) {
                 row.action().accept(direction);
                 Config.save();
             }
         }
         scrollbar(g, x + w - 3, y, visible * 23 - 3, visible);
-        Draw.label(g, "Lewy klik: dalej · prawy klik: wstecz · kółko: przewijanie", x, 224, w, text);
     }
 
     private static Row value(String label, Supplier<String> value, int swatch, IntConsumer action) {
-        return new Row(label, null, value, swatch, action);
+        return new Row(label, null, value, swatch, action, null);
     }
 
     private static int cycle(int now, int direction, int size) {
@@ -301,8 +405,8 @@ public class MenuScreen extends ThemedScreen {
     }
 
     private static Row number(String label, String key, int by, int min, int max, String unit) {
-        return value(label, () -> Config.get(key) + unit, -1,
-                d -> Config.set(key, step(Config.get(key), d, by, min, max)));
+        return new Row(label, null, () -> Config.get(key) + unit, -1,
+                d -> Config.set(key, step(Config.get(key), d, by, min, max)), new Slider(key, min, max, by));
     }
 
     private static Row color(String label, String key) {
@@ -383,20 +487,43 @@ public class MenuScreen extends ThemedScreen {
         Config.set("cat" + to, a);
     }
 
-    private void module(GuiGraphics g, int x, int w, int text) {
+    private static List<String> wrap(String text, int maxPx) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            String next = line.length() == 0 ? word : line + " " + word;
+            if (line.length() > 0 && Draw.width(next) > maxPx && lines.size() < 1) {
+                lines.add(line.toString());
+                line = new StringBuilder(word);
+            } else {
+                line = new StringBuilder(next);
+            }
+        }
+        if (line.length() > 0) lines.add(line.toString());
+        return lines;
+    }
+
+    private void module(GuiGraphics g, int text) {
         Config.Option o = details;
-        if (button(g, "< Wróć", x, 30, 60, Config.get("text")) != 0) {
+        int grey = Draw.argb(255, Draw.mix(Config.get("text"), Config.get("background"), 0.4f));
+        if (button(g, "< Wróć", CX, TOP, 60, Config.get("text")) != 0) {
             details = null;
             scroll = 0;
             return;
         }
-        Draw.label(g, o.label, x + 68, 35, w - 70, Draw.argb(255, Draw.accent(0.4f)));
+        Draw.label(g, o.label, CX + 68, TOP + 5, CW - 70, Draw.argb(255, Draw.accent(0.4f)));
+        int y = TOP + 24;
+        for (String line : wrap(Info.of(o), (int) (CW * 100f / Config.get("textScale")))) {
+            Draw.label(g, line, CX + 2, y, CW - 4, grey);
+            y += 10;
+        }
+        y += 4;
 
         List<Row> rows = new ArrayList<>();
-        rows.add(new Row("Włączone", o, null, -1, d -> o.on = !o.on));
+        rows.add(new Row("Włączone", o, null, -1, d -> o.on = !o.on, null));
         Elements.Element e = Elements.byOption(o);
         if (e != null) {
-            rows.add(value("Kolor", () -> Elements.PALETTE_NAMES[e.color],
+            rows.add(value("Kolor tekstu", () -> Elements.PALETTE_NAMES[e.color],
                     e.color == 0 ? -1 : Elements.PALETTE[e.color],
                     d -> e.color = cycle(e.color, d, Elements.PALETTE.length)));
             rows.add(value("Rozmiar", () -> e.scale + "%", -1, d -> e.scale = step(e.scale, d, 10, 50, 300)));
@@ -406,6 +533,21 @@ public class MenuScreen extends ThemedScreen {
                 e.reset();
                 toast("Przywrócono " + o.label);
             }));
+        }
+        if (Fx.FX.contains(o)) {
+            rows.add(number("Siła efektu", "i." + o.name(), 10, 10, 200, "%"));
+            if (Fx.hasColor(o)) {
+                String key = "c." + o.name();
+                rows.add(value("Kolor efektu", () -> Fx.COLOR_NAMES[Config.get(key)],
+                        Config.get(key) >= 2 ? Fx.color(o, 0f) : -1,
+                        d -> Config.set(key, cycle(Config.get(key), d, Fx.COLOR_NAMES.length))));
+            }
+            String[] modes = Fx.MODES.get(o);
+            if (modes != null) {
+                String key = "m." + o.name();
+                rows.add(value("Tryb", () -> modes[Math.min(modes.length - 1, Config.get(key))], -1,
+                        d -> Config.set(key, cycle(Config.get(key), d, modes.length))));
+            }
         }
         if (Config.PARTICLE_OPTIONS.contains(o)) {
             rows.add(number("Gęstość cząsteczek", "density", 10, 10, 300, "%"));
@@ -440,12 +582,13 @@ public class MenuScreen extends ThemedScreen {
             rows.add(value("Kolor", () -> Config.COLOR_NAMES[Config.hitColor], Config.COLORS[Config.hitColor],
                     d -> Config.hitColor = cycle(Config.hitColor, d, Config.COLORS.length)));
         }
-        rows(g, rows, x, 52, w, 14, text);
-        if (o == CURSOR) {
-            Draw.round(g, x, 172, w - 6, 44, Config.get("radius") / 2 + 1, Draw.argb(255, Config.get("button")));
-            Draw.label(g, "Podgląd", x + 8, 176, 60, Draw.argb(255, Config.get("text")));
-            CursorArt.draw(g, x + (w - 6) / 2, 190);
+        rows(g, rows, y, text);
+        int below = y + Math.min(rows.size(), Math.max(1, (BOTTOM + 6 - y) / 23)) * 23 + 3;
+        if (o == CURSOR && below + 44 <= H - 24) {
+            Draw.round(g, CX, below, CW - 6, 44, Config.get("radius") / 2 + 1, Draw.argb(255, Config.get("button")));
+            Draw.label(g, "Podgląd", CX + 8, below + 4, 60, Draw.argb(255, Config.get("text")));
+            CursorArt.draw(g, CX + (CW - 6) / 2, below + 18);
         }
-        if (e != null && rows.size() <= 6) Elements.preview(g, minecraft, e, x + 4, 194);
+        if (e != null && below + 30 <= H - 24) Elements.preview(g, minecraft, e, CX + 4, below);
     }
 }

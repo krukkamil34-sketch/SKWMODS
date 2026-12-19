@@ -52,7 +52,12 @@ public final class Hud {
         step = Math.min(1f, (now - lastFrame) / 90f * Config.get("animSpeed") / 100f);
         lastFrame = now;
         sample(now);
-        if (mc.options.hideGui || hidden || mc.screen instanceof HudEditorScreen) return;
+        if (mc.options.hideGui || mc.screen instanceof HudEditorScreen) return;
+        if (hidden) {
+            Fx.photo(g, mc, now);
+            return;
+        }
+        Fx.under(g, mc, now);
 
         if (Config.Option.HITCOLOR.on && now < flashUntil) {
             int alpha = (int) (70 * (flashUntil - now) / 200);
@@ -62,7 +67,10 @@ public final class Hud {
         Extras.render(g, mc, now);
         Overlay.render(g, mc, now);
         Fancy.render(g, mc, now);
+        AnimFx.hud(g, mc, now);
+        ItemFx.hud(g, mc, now);
         if (Config.Option.CROSSHAIR.on && mc.options.getCameraType().isFirstPerson()) crosshair(g);
+        Fx.over(g, mc, now);
     }
 
     static void keystrokes(GuiGraphics g, Minecraft mc, Elements.Element e) {

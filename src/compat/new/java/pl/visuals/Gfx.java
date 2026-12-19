@@ -21,4 +21,9 @@ final class Gfx {
     static void pop(GuiGraphics g) {
         g.pose().popMatrix();
     }
+
+    /** Od 1.21.6 opisy przedmiotow rysuja sie po calym ekranie, wiec nasze nakladki ich nie zaslaniaja. */
+    static boolean deferredTooltips() {
+        return true;
+    }
 }

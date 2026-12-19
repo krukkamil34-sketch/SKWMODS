@@ -16,7 +16,8 @@
     "LogoMixin",
     "PanoramaMixin",
     "FreeLookTurnMixin",
-    "FreeLookCameraMixin"
+    "FreeLookCameraMixin",
+    "ContainerScreenAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

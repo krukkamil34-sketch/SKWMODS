@@ -29,6 +29,11 @@ final class Draw {
     static int accent(float offset) {
         float time = (System.currentTimeMillis() % 4000) / 4000f * Config.get("animSpeed") / 100f;
         int main = Config.get("main"), second = Config.get("second");
+        if (Config.Option.COLORBLIND.on) {
+            int[] pair = Fx.safePalette();
+            main = pair[0];
+            second = pair[1];
+        }
         return switch (Config.get("mode")) {
             case 1 -> mix(main, second, Math.max(0f, Math.min(1f, offset)));
             case 2 -> mix(main, second, 0.5f + 0.5f * Mth.sin((offset + time) * 6.2832f));
@@ -52,6 +57,56 @@ final class Draw {
     static void gradient(GuiGraphics g, int x, int y, int w, int h, int alpha) {
         for (int i = 0; i < w; i += 2) {
             g.fill(x + i, y, x + Math.min(w, i + 2), y + h, argb(alpha, accent(i / (float) w)));
+        }
+    }
+
+    /** Pionowe przejscie przezroczystosci (od alphaTop do alphaBottom), pasami po 2 px. */
+    static void vfade(GuiGraphics g, int x, int y, int w, int h, int rgb, int alphaTop, int alphaBottom) {
+        if (w <= 0 || h <= 0) return;
+        for (int i = 0; i < h; i += 2) {
+            float t = h <= 1 ? 0f : i / (float) (h - 1);
+            int a = Math.round(alphaTop + (alphaBottom - alphaTop) * t);
+            if (a <= 0) continue;
+            g.fill(x, y + i, x + w, y + Math.min(h, i + 2), argb(a, rgb));
+        }
+    }
+
+    /** Pas rozmyty z obu stron: 0 -> alpha -> 0. */
+    static void band(GuiGraphics g, int x, int y, int w, int h, int rgb, int alpha) {
+        vfade(g, x, y, w, h / 2, rgb, 0, alpha);
+        vfade(g, x, y + h / 2, w, h - h / 2, rgb, alpha, 0);
+    }
+
+    static void frame(GuiGraphics g, int x, int y, int w, int h, int t, int color) {
+        g.fill(x, y, x + w, y + t, color);
+        g.fill(x, y + h - t, x + w, y + h, color);
+        g.fill(x, y + t, x + t, y + h - t, color);
+        g.fill(x + w - t, y + t, x + w, y + h - t, color);
+    }
+
+    /** Poswiata od krawedzi ekranu do srodka; maxAlpha przy samej krawedzi. */
+    static void edgeGlow(GuiGraphics g, int w, int h, int rgb, int maxAlpha, int size) {
+        int step = 3;
+        size = Math.min(size, Math.min(w, h) / 2 - step);
+        for (int i = 0; i < size; i += step) {
+            float t = 1f - i / (float) size;
+            int a = Math.round(maxAlpha * t * t);
+            if (a <= 0) continue;
+            int c = argb(a, rgb);
+            g.fill(i, i, w - i, i + step, c);
+            g.fill(i, h - i - step, w - i, h - i, c);
+            g.fill(i, i + step, i + step, h - i - step, c);
+            g.fill(w - i - step, i + step, w - i, h - i - step, c);
+        }
+    }
+
+    /** Kwadrat rysowany od rogu: kilka nalozonych daje ciemniejszy rog. */
+    static void corners(GuiGraphics g, int w, int h, int size, int step, int color) {
+        for (int s = size; s > 0; s -= step) {
+            g.fill(0, 0, s, s, color);
+            g.fill(w - s, 0, w, s, color);
+            g.fill(0, h - s, s, h, color);
+            g.fill(w - s, h - s, w, h, color);
         }
     }
 

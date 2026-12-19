@@ -2,10 +2,14 @@ package pl.visuals;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.BookEditScreen;
+import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
@@ -36,7 +40,14 @@ public class VisualsMod implements ClientModInitializer {
             if (screen instanceof AbstractContainerScreen) {
                 ScreenEvents.afterRender(screen).register((sc, graphics, mouseX, mouseY, delta) -> {
                     if (Config.Option.INVDECO.on) Fancy.frame(graphics, System.currentTimeMillis());
+                    ItemFx.container(graphics, sc, mouseX, mouseY);
                 });
+            }
+            if (screen instanceof BookViewScreen || screen instanceof BookEditScreen) {
+                ScreenEvents.beforeRender(screen).register((sc, graphics, mouseX, mouseY, delta) ->
+                        ItemFx.bookBefore(graphics, sc));
+                ScreenEvents.afterRender(screen).register((sc, graphics, mouseX, mouseY, delta) ->
+                        ItemFx.bookAfter(graphics, sc));
             }
             boolean title = screen instanceof TitleScreen;
             if (title) {
@@ -62,6 +73,9 @@ public class VisualsMod implements ClientModInitializer {
             }
         });
         HudRenderCallback.EVENT.register((graphics, delta) -> Hud.render(graphics));
+        ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> ItemFx.tooltip(stack, lines));
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> AnimFx.chat());
+        ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) -> AnimFx.chat());
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && entity instanceof LivingEntity living) {
@@ -108,6 +122,8 @@ public class VisualsMod implements ClientModInitializer {
         Overlay.tick(mc);
         World.tick(mc);
         Aura.tick(mc);
+        PlayerFx.tick(mc);
+        WorldFx.tick(mc);
 
         double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ();
         boolean moving = mc.options.keyUp.isDown() || mc.options.keyDown.isDown()
