@@ -24,7 +24,7 @@ public class MenuScreen extends ThemedScreen {
             INTERFACE = 8, SETTINGS = 9;
 
     private static final Config.Option[][] MODULES = {
-            {HITCOLOR, HIT, KILL, DAMAGE, FULLBRIGHT, LOWFIRE, WATER, ZOOM, CROSSHAIR, TRAIL, HAT, BODYGLOW,
+            {HITCOLOR, HIT, KILL, KILLSOUND, HITSOUND, DAMAGE, FULLBRIGHT, LOWFIRE, WATER, ZOOM, CROSSHAIR, TRAIL, HAT, BODYGLOW,
                     OUTLINE, WATERFX, HEARTS, JUMPFX, LANDFX, SPRINTFX, HURTFX, BREAKFX, CRITFX, TPFX, XPFX,
                     RAINFX, LEAVES, CRYSTALFX, PORTALFX, CHESTLINE, CHESTFX, ELYTRAFX, ENCHGLOW, ORBIT, SOULFX,
                     FOOTSTEP, STARTRAIL, HEARTAURA, ELECTRIC, FIREFLIES, GALAXY, TRAILAURA, ITEMGLOW, BREAKOVERLAY},
@@ -553,6 +553,15 @@ public class MenuScreen extends ThemedScreen {
             rows.add(number("Gęstość cząsteczek", "density", 10, 10, 300, "%"));
             rows.add(value("Kolory cząsteczek", () -> PMODES[Config.get("pmode")], -1,
                     d -> Config.set("pmode", cycle(Config.get("pmode"), d, PMODES.length))));
+        }
+        if (o == KILLSOUND || o == HITSOUND) {
+            String kind = o == KILLSOUND ? "kill" : "hit", key = o == KILLSOUND ? "ksel" : "hsel";
+            rows.add(number("Głośność", "kvol", 10, 0, 100, "%"));
+            rows.add(value("Dźwięk", () -> Sounds.label(kind), -1,
+                    d -> Config.set(key, cycle(Config.get(key), d, Sounds.choices(kind)))));
+            rows.add(value("Odtwórz próbkę", () -> ">", -1, d -> Sounds.play(kind, true)));
+            rows.add(value("Folder na pliki", () -> "kliknij", -1,
+                    d -> toast("Wrzuć .wav lub .ogg do " + Sounds.folder() + kind)));
         }
         if (o == CURSOR) {
             rows.add(value("Kształt", () -> CursorArt.SHAPES[Config.get("cshape")], -1,

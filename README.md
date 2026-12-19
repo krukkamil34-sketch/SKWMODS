@@ -28,3 +28,8 @@ we wszystkich wersjach 1.21.4-1.21.11. Mgła, niebo, Color Blind i Retro nie zmi
 ## Budowanie
 GitHub Actions buduje plik .jar dla każdej wersji. Pobierz go z zakładki Actions -> Artifacts.
 Wymagane: Fabric Loader i Fabric API.
+
+### Kill Sound i Hit Sound
+Dźwięk po zabiciu i przy trafieniu. Własne pliki `.wav` lub `.ogg` wrzucasz do `config/skwmods/sounds/kill` oraz
+`config/skwmods/sounds/hit` (mp3 trzeba najpierw zamienić na ogg lub wav). W menu wybierasz konkretny plik albo
+losowy, ustawiasz głośność i możesz odtworzyć próbkę. Bez plików gra wbudowany, wygenerowany dźwięk.

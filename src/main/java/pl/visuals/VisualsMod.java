@@ -34,6 +34,7 @@ public class VisualsMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
+        Sounds.init();
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> Elements.sessionStart = System.currentTimeMillis());
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             ScreenFx.hook(screen);

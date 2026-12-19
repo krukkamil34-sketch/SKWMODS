@@ -73,7 +73,8 @@ public final class Config {
         // Bardziej nietypowe
         RETRO("Retro Mode", false), PIXELFILTER("Pixel Filter", false), VIGNETTE("Vignette Customizer", false),
         COLORBLIND("Color Blind Modes", false), CRT("CRT Effect", false), NVTINT("Night Vision Tint", false),
-        SCREENBORDER("Screenshot Border", false), CINEMATIC("Cinematic Bars", false);
+        SCREENBORDER("Screenshot Border", false), CINEMATIC("Cinematic Bars", false),
+        KILLSOUND("Kill Sound", true), HITSOUND("Hit Sound", false);
 
         public final String label;
         public boolean on;
@@ -117,6 +118,9 @@ public final class Config {
         def("mode", 1);
         def("spacing", 2);
         def("pmode", 1);
+        def("kvol", 80);
+        def("ksel", 0);
+        def("hsel", 0);
         def("cshape", 0);
         def("ccolor", 1);
         def("csize", 100);
@@ -196,6 +200,9 @@ public final class Config {
         clamp("animSpeed", 25, 300);
         clamp("spacing", 0, 10);
         clamp("pmode", 0, 3);
+        clamp("kvol", 0, 100);
+        clamp("ksel", 0, 99);
+        clamp("hsel", 0, 99);
         clamp("cshape", 0, 4);
         clamp("ccolor", 0, 7);
         clamp("csize", 50, 300);

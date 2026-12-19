@@ -29,6 +29,7 @@ public final class Combat {
         if (pending != null) {
             if (pending.hurtTime > previousHurtTime) {
                 combo++;
+                Sounds.play("hit", false);
                 lastHit = System.currentTimeMillis();
                 pending = null;
             } else {

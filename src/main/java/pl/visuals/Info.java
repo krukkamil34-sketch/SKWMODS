@@ -14,6 +14,8 @@ final class Info {
     }
 
     static {
+        d(KILLSOUND, "Dźwięk po zabiciu przeciwnika. Własne pliki .wav/.ogg wrzucasz do config/skwmods/sounds/kill.");
+        d(HITSOUND, "Dźwięk przy każdym potwierdzonym trafieniu. Pliki .wav/.ogg wrzucasz do config/skwmods/sounds/hit.");
         d(CHAMS, "Własny kolor postaci: pulsujący obrys w wybranym kolorze (widać w trzeciej osobie).");
         d(PLAYEROUTLINE, "Stały obrys postaci w wybranym kolorze.");
         d(FAKESHADOW, "Dodatkowy cień pod graczem z cząsteczek (trzecia osoba).");

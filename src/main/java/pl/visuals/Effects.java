@@ -56,6 +56,7 @@ public final class Effects {
 
         if (victim != null) {
             if (victim.isDeadOrDying()) {
+                Sounds.play("kill", false);
                 if (Config.Option.KILL.on) {
                     for (int i = 0; i < 40; i++) {
                         mc.level.addParticle(ParticleTypes.TOTEM_OF_UNDYING,
