@@ -1,5 +1,7 @@
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -46,3 +48,22 @@ jobs:
           name: zrzuty-${{ matrix.mc }}
           path: shots/*.png
           if-no-files-found: ignore
+  release:
+    # Publikuje jary ze wszystkich wersji, nawet gdy test startu gry jakiejs wersji padnie
+    needs: build
+    if: ${{ !cancelled() && github.ref_type == 'branch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: SKW-MODS-*
+          path: jars
+          merge-multiple: true
+      - name: Lista plikow
+        run: ls -la jars
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: SKW MODS build ${{ github.run_number }}
+          files: jars/*.jar
+          fail_on_unmatched_files: true
