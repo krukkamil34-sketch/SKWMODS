@@ -14,6 +14,9 @@ dependencies {
 sourceSets.main.java.srcDir(minecraft_version in ['1.21.4', '1.21.5'] ? 'src/compat/old/java'
         : minecraft_version == '1.21.11' ? 'src/compat/newest/java' : 'src/compat/new/java')
 
+// Zrzuty ekranu w tescie CI dzialaja tylko na 1.21.4 (inne wersje maja inne API)
+sourceSets.main.java.srcDir(minecraft_version == '1.21.4' ? 'src/compat/shot4/java' : 'src/compat/noshot/java')
+
 loom {
     runs {
         client { if (project.hasProperty('audit')) vmArg '-Dskw.audit=true' }
