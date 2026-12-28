@@ -34,7 +34,8 @@ public class MenuScreen extends ThemedScreen {
             {ENCHCOLOR, RARITYBORDER, NAMEBG, TOOLTIP, TOOLTIPANIM, DURABAR, MAPFRAME, BOOKGUI},
             {FPS, CPS, RAM, COORDS, KEYS, ARMOR, POTION, TARGET, COMBO, COMPASS, CLOCK, BIOME, PING, WORLDTIME,
                     WEATHER, ARROWS, TOTEMS, HEALTHBAR, SPRINT, WATERMARK, DURABILITY, DMGNUM, SESSION, WORLDINFO,
-                    DIRARROW, INVPREVIEW, COOLDOWN, DIRHUD, WORLDAGE, LIGHT, CHUNKS, ENTCOUNT, BLOCKCOUNT, FPSGRAPH, MEMGRAPH},
+                    DIRARROW, INVPREVIEW, COOLDOWN, DIRHUD, WORLDAGE, LIGHT, CHUNKS, ENTCOUNT, BLOCKCOUNT, FPSGRAPH, MEMGRAPH,
+                    SPEEDO, LOOKAT, FOODHUD},
             {RETRO, PIXELFILTER, VIGNETTE, COLORBLIND, CRT, NVTINT, SCREENBORDER, CINEMATIC},
             {},
             {CURSOR, SCREENANIM, TITLEBG, PAUSEANIM, TITLEANIM, INVDECO, NOTIFY, BLUR, FONT},
@@ -53,6 +54,9 @@ public class MenuScreen extends ThemedScreen {
     private static int presetIndex;
     private static int category;
     private static Config.Option details;
+    private static boolean showFavs;
+    /** Funkcja, ktorej klawisz jest wlasnie ustawiany (czekamy na nacisniecie). */
+    private static Config.Option binding;
 
     private final Map<Config.Option, Float> knobs = new HashMap<>();
     private final Map<Integer, Float> hover = new HashMap<>();
@@ -77,6 +81,13 @@ public class MenuScreen extends ThemedScreen {
         scroll = 0;
     }
 
+    /** Do testu w CI: pokazuje liste ulubionych. */
+    void showFavorites() {
+        showFavs = true;
+        details = null;
+        scroll = 0;
+    }
+
     private void toast(String text) {
         toast = text;
         toastUntil = System.currentTimeMillis() + 2000;
@@ -92,6 +103,11 @@ public class MenuScreen extends ThemedScreen {
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
         if (Config.Option.BLUR.on) super.renderBackground(g, mouseX, mouseY, delta);
         g.fill(0, 0, width, height, Draw.argb((int) (150 * open), 0));
+    }
+
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return binding == null;
     }
 
     @Override
@@ -117,6 +133,10 @@ public class MenuScreen extends ThemedScreen {
 
     // Wlasna obsluga klawiatury: charTyped ma inne sygnatury w roznych wersjach
     private void typing(long now) {
+        if (binding != null) {
+            capture();
+            return;
+        }
         for (int key = GLFW.GLFW_KEY_SPACE; key <= GLFW.GLFW_KEY_Z; key++) {
             boolean pressed = down(key);
             boolean fresh = pressed && !keys[key];
@@ -135,6 +155,26 @@ public class MenuScreen extends ThemedScreen {
             scroll = 0;
         }
         if (!down(GLFW.GLFW_KEY_BACKSPACE)) backspaceAt = 0;
+    }
+
+    // Czeka na nacisniecie klawisza dla funkcji; Esc anuluje, Backspace i Delete czyszcza
+    private void capture() {
+        for (int key = GLFW.GLFW_KEY_SPACE; key <= GLFW.GLFW_KEY_LAST; key++) {
+            boolean pressed = down(key);
+            boolean fresh = pressed && !keys[key];
+            keys[key] = pressed;
+            if (!fresh) continue;
+            if (key == GLFW.GLFW_KEY_ESCAPE) {
+                binding = null;
+                return;
+            }
+            boolean clear = key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE;
+            Config.set("k." + binding.name(), clear ? 0 : key);
+            Config.save();
+            toast(clear ? binding.label + ": usunięto klawisz" : binding.label + ": " + Binds.name(key));
+            binding = null;
+            return;
+        }
     }
 
     private static String plain(String text) {
@@ -218,20 +258,21 @@ public class MenuScreen extends ThemedScreen {
         Draw.label(g, "v" + VERSION.split("\\+")[0] + " · " + VisualsMod.MENU_KEYS[Config.get("menukey")].replace(" (tap)", ""), 14, 23, 100, grey);
 
         boolean searching = search.length() > 0;
+        boolean noPill = searching || showFavs;
         float targetY = -40;
         for (int s2 = 0; s2 < Config.CATEGORIES.length; s2++) {
-            if (!searching && Config.get("cat" + s2) == category) targetY = 36 + s2 * 21;
+            if (!noPill && Config.get("cat" + s2) == category) targetY = 36 + s2 * 21;
         }
         if (pillY < -90) pillY = targetY;
         pillY += (targetY - pillY) * Math.min(1f, 0.3f * Config.get("animSpeed") / 100f);
-        if (!searching) {
+        if (!noPill) {
             int py = Math.round(pillY);
             Draw.round(g, 8, py, SIDE_W, 19, radius / 2 + 2, Draw.argb(255, Draw.accent(py / 210f)));
             g.fill(8, py + 4, 10, py + 15, 0xFFFFFFFF);
         }
         for (int slot = 0; slot < Config.CATEGORIES.length; slot++) {
             int id = Config.get("cat" + slot), y = 36 + slot * 21;
-            boolean active = id == category && !searching;
+            boolean active = id == category && !noPill;
             float t = hover.getOrDefault(slot, 0f);
             t += ((hovered(8, y, SIDE_W, 19) ? 1f : 0f) - t) * 0.25f;
             hover.put(slot, t);
@@ -252,18 +293,32 @@ public class MenuScreen extends ThemedScreen {
             if (pressed(8, y, SIDE_W, 19) != 0) {
                 category = id;
                 details = null;
+                showFavs = false;
                 search.setLength(0);
                 scroll = 0;
             }
         }
         if (button(g, "Zamknij", 8, h - 24, SIDE_W, Config.get("text")) != 0) onClose();
 
-        Draw.round(g, CX, 8, CW, 18, radius / 2, Draw.argb(255, Config.get("button")));
+        Draw.round(g, CX, 8, CW - 86, 18, radius / 2, Draw.argb(255, Config.get("button")));
         boolean blink = now / 500 % 2 == 0;
         Draw.label(g, search.length() == 0 ? "Szukaj funkcji... (zacznij pisać)" : search + (blink ? "_" : ""),
-                CX + 7, 13, CW - 14, search.length() == 0 ? grey : text);
+                CX + 7, 13, CW - 100, search.length() == 0 ? grey : text);
+        int fx = CX + CW - 82;
+        boolean favOver = hovered(fx, 8, 82, 18);
+        Draw.round(g, fx, 8, 82, 18, radius / 2, Draw.argb(255, showFavs ? Draw.accent(0.5f)
+                : favOver ? Draw.mix(Config.get("button"), Draw.accent(0.5f), 0.35f) : Config.get("button")));
+        Draw.star(g, fx + 7, 13, showFavs ? 0xFFFFFFFF : 0xFFFFD166);
+        Draw.label(g, "Ulubione", fx + 20, 13, 58, showFavs ? text : grey);
+        if (pressed(fx, 8, 82, 18) != 0) {
+            showFavs = !showFavs;
+            details = null;
+            search.setLength(0);
+            scroll = 0;
+        }
 
-        int key = category + 20 * (details == null ? 0 : 1 + details.ordinal()) + (searching ? 100000 : 0);
+        int key = category + 20 * (details == null ? 0 : 1 + details.ordinal()) + (searching ? 100000 : 0)
+                + (showFavs ? 200000 : 0);
         if (key != pageKey) {
             pageKey = key;
             pageStart = now;
@@ -276,6 +331,15 @@ public class MenuScreen extends ThemedScreen {
             String query = plain(search.toString());
             for (Config.Option o : Config.Option.values()) if (plain(o.label).contains(query)) found.add(o);
             cards(g, found, TOP, text, grey);
+        } else if (showFavs) {
+            List<Config.Option> favs = new ArrayList<>();
+            for (Config.Option o : Config.Option.values()) if (Config.get("f." + o.name()) == 1) favs.add(o);
+            if (favs.isEmpty()) {
+                Draw.label(g, "Brak ulubionych. Kliknij gwiazdkę przy funkcji, żeby ją tu przypiąć.", CX + 4,
+                        TOP + 10, CW - 8, grey);
+            } else {
+                cards(g, favs, TOP, text, grey);
+            }
         } else if (MODULES[category].length == 0) {
             rows(g, category == COLORS ? colorRows() : settingRows(), TOP, text);
         } else if (category == HUDCAT) {
@@ -302,7 +366,7 @@ public class MenuScreen extends ThemedScreen {
         }
         String counter = "Włączone: " + on + "/" + total;
         Draw.label(g, counter, CX + CW - Draw.width(counter), h - 19, 110, grey);
-        Draw.label(g, hoverInfo.isEmpty() ? "Kliknij nazwę, aby otworzyć ustawienia" : hoverInfo, CX, h - 19,
+        Draw.label(g, hoverInfo.isEmpty() ? "Kliknij nazwę, aby otworzyć ustawienia. Gwiazdka = ulubione." : hoverInfo, CX, h - 19,
                 CW - 118, hoverInfo.isEmpty() ? grey : text);
     }
 
@@ -320,13 +384,19 @@ public class MenuScreen extends ThemedScreen {
             Draw.round(g, cx, cy, cardW, 23, radius, Draw.argb(255,
                     over ? Draw.mix(Config.get("button"), Draw.accent(0.5f), 0.25f) : Config.get("button")));
             if (o.on) Draw.round(g, cx, cy + 4, 3, 15, 1, Draw.argb(255, Draw.accent((i % 8) / 8f)));
-            Draw.label(g, o.label, cx + 9, cy + 8, cardW - 42, o.on ? text : grey);
+            Draw.label(g, o.label, cx + 9, cy + 8, cardW - 56, o.on ? text : grey);
+            boolean fav = Config.get("f." + o.name()) == 1;
+            Draw.star(g, cx + cardW - 44, cy + 8, fav ? 0xFFFFD166 : Draw.argb(over ? 150 : 60, 0xFFFFFF));
             toggle(g, o, cx + cardW - 26, cy + 6);
             if (pressed(cx + cardW - 30, cy, 30, 23) != 0) {
                 o.on = !o.on;
                 Config.save();
                 toast(o.label + (o.on ? ": włączone" : ": wyłączone"));
-            } else if (pressed(cx, cy, cardW - 30, 23) != 0) {
+            } else if (pressed(cx + cardW - 48, cy, 18, 23) != 0) {
+                Config.set("f." + o.name(), fav ? 0 : 1);
+                Config.save();
+                toast(o.label + (fav ? ": usunięto z ulubionych" : ": dodano do ulubionych"));
+            } else if (pressed(cx, cy, cardW - 48, 23) != 0) {
                 details = o;
                 search.setLength(0);
                 scroll = 0;
@@ -466,6 +536,8 @@ public class MenuScreen extends ThemedScreen {
             Config.preset(presetIndex);
             toast("Preset: " + Config.PRESET_NAMES[presetIndex]);
         }));
+        rows.add(value("Styl HUD", () -> Draw.HUD_STYLES[Config.get("hudstyle")], -1,
+                d -> Config.set("hudstyle", cycle(Config.get("hudstyle"), d, Draw.HUD_STYLES.length))));
         rows.add(number("Gęstość cząsteczek", "density", 10, 10, 300, "%"));
         rows.add(number("Rozmiar GUI", "guiScale", 10, 60, 150, "%"));
         rows.add(number("Wielkość tekstu", "textScale", 10, 70, 120, "%"));
@@ -537,6 +609,17 @@ public class MenuScreen extends ThemedScreen {
 
         List<Row> rows = new ArrayList<>();
         rows.add(new Row("Włączone", o, null, -1, d -> o.on = !o.on, null));
+        rows.add(value("Klawisz (PPM czyści)", () -> binding == o ? "Naciśnij klawisz... (Esc anuluje)"
+                : Binds.name(Config.get("k." + o.name())), -1, d -> {
+            if (d < 0) {
+                Config.set("k." + o.name(), 0);
+                toast(o.label + ": usunięto klawisz");
+            } else {
+                binding = o;
+            }
+        }));
+        rows.add(value("Ulubione", () -> Config.get("f." + o.name()) == 1 ? "Tak" : "Nie", -1,
+                d -> Config.set("f." + o.name(), 1 - Config.get("f." + o.name()))));
         Elements.Element e = Elements.byOption(o);
         if (e != null) {
             rows.add(value("Kolor tekstu", () -> Elements.PALETTE_NAMES[e.color],
@@ -544,6 +627,8 @@ public class MenuScreen extends ThemedScreen {
                     d -> e.color = cycle(e.color, d, Elements.PALETTE.length)));
             rows.add(value("Rozmiar", () -> e.scale + "%", -1, d -> e.scale = step(e.scale, d, 10, 50, 300)));
             rows.add(value("Tło", () -> e.alpha + "%", -1, d -> e.alpha = step(e.alpha, d, 10, 0, 100)));
+            rows.add(value("Styl HUD", () -> Draw.HUD_STYLES[Config.get("hudstyle")], -1,
+                    d -> Config.set("hudstyle", cycle(Config.get("hudstyle"), d, Draw.HUD_STYLES.length))));
             rows.add(number("Odstępy HUD", "spacing", 1, 0, 10, " px"));
             rows.add(value("Domyślna pozycja", () -> ">", -1, d -> {
                 e.reset();

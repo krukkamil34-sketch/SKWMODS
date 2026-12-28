@@ -13,4 +13,10 @@ public class GuiMixin {
     private void visuals$hideCrosshair(CallbackInfo ci) {
         if (Config.Option.CROSSHAIR.on) ci.cancel();
     }
+
+    // Przy "Item Name Background" nazwe rysuje mod; require = 0, bo nazwa metody mogla sie zmienic miedzy wersjami
+    @Inject(method = "renderSelectedItemName", at = @At("HEAD"), cancellable = true, require = 0)
+    private void visuals$hideVanillaName(CallbackInfo ci) {
+        if (Config.Option.NAMEBG.on) ci.cancel();
+    }
 }

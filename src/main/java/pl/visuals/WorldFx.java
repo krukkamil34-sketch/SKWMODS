@@ -210,13 +210,13 @@ final class WorldFx {
             float width = 10f + 16f * (0.5f + 0.5f * (float) Math.sin(now / 3100.0 + i * 2.3));
             float pulse = 0.6f + 0.4f * (float) Math.sin(now / 1900.0 + i);
             int top = Math.round(46 * s * sun * look * pulse);
-            for (int y = 0; y < h; y += 4) {
+            for (int y = 0; y < h; y += 6) {
                 float t = y / (float) h;
                 int a = Math.round(top * (1 - t) * (1 - t));
                 if (a <= 0) continue;
                 // Promien biegnie ukosnie w dol i rozszerza sie
                 int x0 = Math.round(base - y * 0.45f);
-                g.fill(x0, y, x0 + Math.round(width * (0.6f + t * 0.9f)), y + 4, Draw.argb(a, rgb));
+                g.fill(x0, y, x0 + Math.round(width * (0.6f + t * 0.9f)), y + 6, Draw.argb(a, rgb));
             }
         }
     }

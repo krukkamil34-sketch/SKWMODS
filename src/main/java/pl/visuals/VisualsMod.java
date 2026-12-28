@@ -41,18 +41,29 @@ public class VisualsMod implements ClientModInitializer {
         Sounds.init();
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> Elements.sessionStart = System.currentTimeMillis());
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            hookScreen(screen);
+            // Na koncu: AnimFx.end zamyka transformacje dopiero po wszystkich dekoracjach ekranu
             ScreenFx.hook(screen);
+        });
+        if (Boolean.getBoolean("skw.audit")) Audit.register();
+        registerEvents();
+    }
+
+    private static void hookScreen(net.minecraft.client.gui.screens.Screen screen) {
+        {
             if (screen instanceof AbstractContainerScreen) {
                 ScreenEvents.afterRender(screen).register((sc, graphics, mouseX, mouseY, delta) -> {
-                    if (Config.Option.INVDECO.on) Fancy.frame(graphics, System.currentTimeMillis());
-                    ItemFx.container(graphics, sc, mouseX, mouseY);
+                    Guard.run("inv.deco", () -> {
+                        if (Config.Option.INVDECO.on) Fancy.frame(graphics, System.currentTimeMillis());
+                        ItemFx.container(graphics, sc, mouseX, mouseY);
+                    });
                 });
             }
             if (screen instanceof BookViewScreen || screen instanceof BookEditScreen) {
                 ScreenEvents.beforeRender(screen).register((sc, graphics, mouseX, mouseY, delta) ->
-                        ItemFx.bookBefore(graphics, sc));
+                        Guard.run("book.before", () -> ItemFx.bookBefore(graphics, sc)));
                 ScreenEvents.afterRender(screen).register((sc, graphics, mouseX, mouseY, delta) ->
-                        ItemFx.bookAfter(graphics, sc));
+                        Guard.run("book.after", () -> ItemFx.bookAfter(graphics, sc)));
             }
             boolean title = screen instanceof TitleScreen;
             if (title) {
@@ -66,11 +77,13 @@ public class VisualsMod implements ClientModInitializer {
             if (!title && !(screen instanceof PauseScreen)) return;
             ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, delta) -> {
                 if (title ? Config.Option.TITLEANIM.on : Config.Option.PAUSEANIM.on) {
-                    Fancy.decorate(graphics, System.currentTimeMillis(), title);
+                    Guard.run("fancy.decorate", () -> Fancy.decorate(graphics, System.currentTimeMillis(), title));
                 }
             });
-        });
-        if (Boolean.getBoolean("skw.audit")) Audit.register();
+        }
+    }
+
+    private void registerEvents() {
         ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> {
             Minecraft mc = Minecraft.getInstance();
             if (Config.Option.BREAKFX.on && mc.level != null) {
@@ -78,24 +91,27 @@ public class VisualsMod implements ClientModInitializer {
             }
         });
         HudRenderCallback.EVENT.register((graphics, delta) -> Hud.render(graphics));
-        ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> ItemFx.tooltip(stack, lines));
+        ItemTooltipCallback.EVENT.register((stack, context, type, lines) ->
+                Guard.run("tooltip", () -> ItemFx.tooltip(stack, lines)));
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> AnimFx.chat());
         ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) -> AnimFx.chat());
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && entity instanceof LivingEntity living) {
-                Combat.attack(living);
-                Effects.attacked(living);
-                Overlay.attacked(living);
-                Particles.crit(Minecraft.getInstance(), living);
-                Hud.flash();
-                if (Config.Option.HIT.on) {
-                    for (int i = 0; i < 14; i++) {
-                        level.addParticle(ParticleTypes.CRIT,
-                                entity.getX(), entity.getY() + entity.getBbHeight() * 0.6, entity.getZ(),
-                                Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5);
+                Guard.run("attack", () -> {
+                    Combat.attack(living);
+                    Effects.attacked(living);
+                    Overlay.attacked(living);
+                    Particles.crit(Minecraft.getInstance(), living);
+                    Hud.flash();
+                    if (Config.Option.HIT.on) {
+                        for (int i = 0; i < 14; i++) {
+                            level.addParticle(ParticleTypes.CRIT,
+                                    entity.getX(), entity.getY() + entity.getBbHeight() * 0.6, entity.getZ(),
+                                    Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5);
+                        }
                     }
-                }
+                });
             }
             return InteractionResult.PASS;
         });
@@ -119,8 +135,9 @@ public class VisualsMod implements ClientModInitializer {
         f8Was = f8;
 
         Hud.tick();
-        Combat.tick(mc);
-        Effects.tick(mc);
+        Guard.run("combat", () -> Combat.tick(mc));
+        Guard.run("effects", () -> Effects.tick(mc));
+        Guard.run("binds", () -> Binds.tick(mc));
         if (mc.player == null || mc.level == null || mc.isPaused()) return;
 
         if (Config.Option.SPRINT.on && mc.screen == null && mc.options.keyUp.isDown()
@@ -129,12 +146,12 @@ public class VisualsMod implements ClientModInitializer {
             mc.player.setSprinting(true);
         }
 
-        Particles.tick(mc);
-        Overlay.tick(mc);
-        World.tick(mc);
-        Aura.tick(mc);
-        PlayerFx.tick(mc);
-        WorldFx.tick(mc);
+        Guard.run("particles", () -> Particles.tick(mc));
+        Guard.run("overlay.tick", () -> Overlay.tick(mc));
+        Guard.run("world", () -> World.tick(mc));
+        Guard.run("aura", () -> Aura.tick(mc));
+        Guard.run("player.fx", () -> PlayerFx.tick(mc));
+        Guard.run("world.fx", () -> WorldFx.tick(mc));
 
         double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ();
         boolean moving = mc.options.keyUp.isDown() || mc.options.keyDown.isDown()

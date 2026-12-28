@@ -41,7 +41,7 @@ jobs:
           Xvfb :99 -screen 0 854x480x24 & export DISPLAY=:99
           mkdir -p shots run
           printf "onboardAccessibility:false\n" > run/options.txt
-          gradle runClient --no-daemon -Paudit -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API > run.log 2>&1 || { cat run.log; exit 1; }
+          timeout 540 gradle runClient --no-daemon -Paudit -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API > run.log 2>&1 || { echo "== koniec testu, kod $? =="; tail -n 400 run.log; exit 1; }
           cp run/skwshots/*.png shots/ 2>/dev/null || true
           grep -q "SKW AUDIT OK" run.log || { cat run.log; exit 1; }
       - uses: actions/upload-artifact@v4

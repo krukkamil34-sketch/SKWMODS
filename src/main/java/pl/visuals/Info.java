@@ -55,6 +55,9 @@ final class Info {
         d(BLOCKCOUNT, "Ile sztuk trzymanego bloku masz w ekwipunku.");
         d(FPSGRAPH, "Wykres FPS z ostatnich sekund oraz min i średnia.");
         d(MEMGRAPH, "Wykres użycia pamięci RAM.");
+        d(SPEEDO, "Element HUD: prędkość pozioma w blokach na sekundę (w pojeździe liczy się pojazd).");
+        d(LOOKAT, "Element HUD: nazwa bloku albo moba, na który patrzysz.");
+        d(FOODHUD, "Element HUD: poziom głodu i nasycenia.");
         d(RETRO, "Styl retro: odcień, linie skanowania i ciemne rogi.");
         d(PIXELFILTER, "Siatka pikseli nałożona na obraz (siła = grubość komórek).");
         d(VIGNETTE, "Regulowane przyciemnienie rogów i krawędzi.");

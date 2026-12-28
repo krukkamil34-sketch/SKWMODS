@@ -15,7 +15,7 @@ final class HudExtras {
     private HudExtras() {}
 
     private static void background(GuiGraphics g, Elements.Element e) {
-        Draw.round(g, 0, 0, e.w, e.h, Config.get("radius") / 2, Draw.argb(e.alpha * 255 / 100, Config.get("background")));
+        Draw.panel(g, 0, 0, e.w, e.h, e.alpha);
     }
 
     // ------------------------------------------------------------------ kierunek

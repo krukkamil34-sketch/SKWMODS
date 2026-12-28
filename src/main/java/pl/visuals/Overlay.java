@@ -35,7 +35,7 @@ final class Overlay {
         float health = sample ? 14 : mc.player.getHealth(), max = sample ? 20 : mc.player.getMaxHealth();
         shownHealth = shownHealth < 0 || sample ? health : shownHealth + (health - shownHealth) * 0.1f;
         int r = Config.get("radius") / 2;
-        Draw.round(g, 0, 0, 104, 14, r, Draw.argb(e.alpha * 255 / 100, Config.get("background")));
+        Draw.panel(g, 0, 0, 104, 14, e.alpha);
         Draw.round(g, 2, 2, (int) (100 * Mth.clamp(shownHealth / max, 0f, 1f)), 10, r, 0xFFFFCC66);
         Draw.round(g, 2, 2, (int) (100 * Mth.clamp(health / max, 0f, 1f)), 10, r, 0xFFE0394B);
         Draw.text(g, String.format("%.1f / %.0f", health, max), 6, 3, Draw.argb(255, e.textColor()));

@@ -74,7 +74,8 @@ public final class Config {
         RETRO("Retro Mode", false), PIXELFILTER("Pixel Filter", false), VIGNETTE("Vignette Customizer", false),
         COLORBLIND("Color Blind Modes", false), CRT("CRT Effect", false), NVTINT("Night Vision Tint", false),
         SCREENBORDER("Screenshot Border", false), CINEMATIC("Cinematic Bars", false),
-        KILLSOUND("Kill Sound", true), HITSOUND("Hit Sound", false);
+        KILLSOUND("Kill Sound", true), HITSOUND("Hit Sound", false),
+        SPEEDO("Speedometer", false), LOOKAT("Looking At", false), FOODHUD("Food & Saturation", false);
 
         public final String label;
         public boolean on;
@@ -93,7 +94,7 @@ public final class Config {
             "Rainbow Mode", "RGB Mode"};
     public static final String[] CATEGORIES = {"Visuals", "Gracz", "Świat", "Animacje", "Przedmioty", "HUD",
             "Specjalne", "Kolory", "Interfejs", "Ustawienia"};
-    public static final String[] THEMES = {"Purple", "Ocean", "Green", "Pink", "Red"};
+    public static final String[] THEMES = {"Purple", "Ocean", "Green", "Pink", "Red", "Neon", "Sunset", "Gold", "Mono"};
     // glowny, drugi, tlo, przyciski, zaznaczenie, tekst
     private static final int[][] THEME_COLORS = {
             {0x8B5CF6, 0xD946EF, 0x141420, 0x242436, 0x34D399, 0xFFFFFF},
@@ -101,6 +102,10 @@ public final class Config {
             {0x22C55E, 0xA3E635, 0x0D1710, 0x1A2B1F, 0x4ADE80, 0xEEFFF2},
             {0xEC4899, 0xF9A8D4, 0x1E0F19, 0x331B2B, 0xF472B6, 0xFFF0F8},
             {0xEF4444, 0xF97316, 0x1C0F0F, 0x311B1B, 0xFB7185, 0xFFF1F1},
+            {0x00F5D4, 0xF15BB5, 0x0A0F1F, 0x15203A, 0xFEE440, 0xEFFFFB},
+            {0xFF7A18, 0xFF3D81, 0x1B0F14, 0x2E1A22, 0xFFC857, 0xFFF4EA},
+            {0xF5C542, 0xFFE9A8, 0x17140C, 0x2A2616, 0xFFD166, 0xFFF8E1},
+            {0xE5E7EB, 0x9CA3AF, 0x111113, 0x1F2023, 0xFFFFFF, 0xF3F4F6},
     };
 
     /** Ustawienia liczbowe motywu i menu; wartosci to indeksy lub procenty. */
@@ -129,12 +134,15 @@ public final class Config {
         def("flkey", 0);
         def("density", 100);
         def("profile", 1);
+        def("hudstyle", 0);
         for (int i = 0; i < CATEGORIES.length; i++) def("cat" + i, i);
         // Sila, kolor i tryb kazdej funkcji (uzywane przez nowe efekty)
         for (Option o : Option.values()) {
             def("i." + o.name(), 100);
             def("c." + o.name(), Fx.defaultColor(o));
             def("m." + o.name(), 0);
+            def("k." + o.name(), 0);
+            def("f." + o.name(), 0);
         }
     }
 
@@ -212,11 +220,14 @@ public final class Config {
         clamp("flkey", 0, 4);
         clamp("density", 10, 300);
         clamp("profile", 1, 3);
+        clamp("hudstyle", 0, Draw.HUD_STYLES.length - 1);
         for (int i = 0; i < CATEGORIES.length; i++) clamp("cat" + i, 0, CATEGORIES.length - 1);
         for (Option o : Option.values()) {
             clamp("i." + o.name(), 10, 200);
             clamp("c." + o.name(), 0, Fx.COLOR_NAMES.length - 1);
             clamp("m." + o.name(), 0, 9);
+            clamp("k." + o.name(), 0, 348);
+            clamp("f." + o.name(), 0, 1);
         }
         fixCategories();
         hitColor = index(p, "hitColor", hitColor, COLORS.length);
@@ -296,9 +307,18 @@ public final class Config {
         return true;
     }
 
+    // Zapis do pliku tymczasowego i przeniesienie, zeby awaria w trakcie nie zostawila uciętego pliku
     private static boolean write(Path file) {
-        try (OutputStream out = Files.newOutputStream(file)) {
-            snapshot().store(out, "SKW MODS");
+        Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+        try {
+            try (OutputStream out = Files.newOutputStream(temp)) {
+                snapshot().store(out, "SKW MODS");
+            }
+            try {
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
             return true;
         } catch (IOException e) {
             System.err.println("[SKW MODS] Nie zapisano ustawien: " + e.getMessage());

@@ -17,7 +17,9 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /** Elementy HUD: kazdy ma pozycje, rozmiar, kolor i przezroczystosc. */
 final class Elements {
@@ -42,6 +44,8 @@ final class Elements {
         int scale = 100, color = 0, alpha = 60;
         // Wynik ostatniego pomiaru i rysowania, w pikselach ekranu
         int w, h, drawX, drawY;
+        /** Ile razy rysowanie elementu rzucilo wyjatek; po Guard.LIMIT element jest pomijany do restartu. */
+        int failures;
         private final List<String> lines = new ArrayList<>();
         private Runner custom;
 
@@ -226,6 +230,17 @@ final class Elements {
             return text(e, "Blok: " + held.getHoverName().getString(),
                     "W ekwipunku: " + total + " (" + total / stack + " st. + " + total % stack + ")");
         });
+        add(Config.Option.SPEEDO, Anchor.TOP_LEFT, 0, 0,
+                (e, mc, s) -> text(e, String.format("Prędkość: %.1f b/s", s ? 5.6 : speed(mc))));
+        add(Config.Option.LOOKAT, Anchor.FIXED, 0.5f, 0.2f, (e, mc, s) -> {
+            String name = s ? "Stone" : lookingAt(mc);
+            return name != null && text(e, "Patrzysz na: " + name);
+        });
+        add(Config.Option.FOODHUD, Anchor.TOP_LEFT, 0, 0, (e, mc, s) -> {
+            int food = s ? 18 : mc.player.getFoodData().getFoodLevel();
+            float saturation = s ? 4.2f : mc.player.getFoodData().getSaturationLevel();
+            return text(e, "Głód: " + food + "/20", String.format("Nasycenie: %.1f", saturation));
+        });
         add(Config.Option.MIRROR, Anchor.FIXED, 0.01f, 0.35f,
                 (e, mc, s) -> custom(e, 40, 92, (g, m, el) -> HudExtras.mirror(g, m, el)));
     }
@@ -267,34 +282,43 @@ final class Elements {
         int left = 4, right = 4;
         for (Element e : ALL) {
             e.w = 0;
-            if (!e.option.on || !e.content.measure(e, mc, sample)) continue;
-            int w = e.pixelWidth(), h = e.pixelHeight();
-            if (e.x >= 0) {
-                e.drawX = Math.round(e.x * (sw - w));
-                e.drawY = Math.round(e.y * (sh - h));
-            } else if (e.anchor == Anchor.TOP_LEFT) {
-                e.drawX = 4;
-                e.drawY = left;
-                left += h + gap;
-            } else if (e.anchor == Anchor.TOP_RIGHT) {
-                e.drawX = sw - w - 4;
-                e.drawY = right;
-                right += h + gap;
-            } else {
-                e.drawX = Math.round(e.defaultX * (sw - w));
-                e.drawY = Math.round(e.defaultY * (sh - h));
-            }
-            Gfx.push(g, e.drawX, e.drawY, e.scale / 100f);
-            if (e.custom != null) {
-                e.custom.draw(g, mc, e);
-            } else {
-                Draw.round(g, 0, 0, e.w, e.h, Config.get("radius") / 2,
-                        Draw.argb(e.alpha * 255 / 100, Config.get("background")));
-                for (int i = 0; i < e.lines.size(); i++) {
-                    Draw.text(g, e.lines.get(i), 4, 3 + i * 11, Draw.argb(255, e.textColor()));
+            if (!e.option.on || e.failures >= Guard.LIMIT) continue;
+            try {
+                if (!e.content.measure(e, mc, sample)) continue;
+                int w = e.pixelWidth(), h = e.pixelHeight();
+                if (e.x >= 0) {
+                    e.drawX = Math.round(e.x * (sw - w));
+                    e.drawY = Math.round(e.y * (sh - h));
+                } else if (e.anchor == Anchor.TOP_LEFT) {
+                    e.drawX = 4;
+                    e.drawY = left;
+                    left += h + gap;
+                } else if (e.anchor == Anchor.TOP_RIGHT) {
+                    e.drawX = sw - w - 4;
+                    e.drawY = right;
+                    right += h + gap;
+                } else {
+                    e.drawX = Math.round(e.defaultX * (sw - w));
+                    e.drawY = Math.round(e.defaultY * (sh - h));
                 }
+                Gfx.push(g, e.drawX, e.drawY, e.scale / 100f);
+                try {
+                    if (e.custom != null) {
+                        e.custom.draw(g, mc, e);
+                    } else {
+                        Draw.panel(g, 0, 0, e.w, e.h, e.alpha);
+                        for (int i = 0; i < e.lines.size(); i++) {
+                            Draw.text(g, e.lines.get(i), 4, 3 + i * 11, Draw.argb(255, e.textColor()));
+                        }
+                    }
+                } finally {
+                    Gfx.pop(g);
+                }
+            } catch (RuntimeException | LinkageError ex) {
+                e.w = 0;
+                Guard.failed("hud." + e.option.name(), ex);
+                e.failures++;
             }
-            Gfx.pop(g);
         }
     }
 
@@ -305,7 +329,7 @@ final class Elements {
             cooldownItems = new ItemStack[]{new ItemStack(Items.ENDER_PEARL), new ItemStack(Items.GOLDEN_APPLE),
                     new ItemStack(Items.SHIELD), new ItemStack(Items.CHORUS_FRUIT)};
         }
-        Draw.round(g, 0, 0, e.w, e.h, Config.get("radius") / 2, Draw.argb(e.alpha * 255 / 100, Config.get("background")));
+        Draw.panel(g, 0, 0, e.w, e.h, e.alpha);
         for (int i = 0; i < cooldownItems.length; i++) {
             int x = 3 + i * 22;
             if (mc.level != null) g.renderItem(cooldownItems[i], x, 3);
@@ -316,7 +340,7 @@ final class Elements {
     }
 
     private static void inventory(GuiGraphics g, Minecraft mc, Element e) {
-        Draw.round(g, 0, 0, e.w, e.h, Config.get("radius") / 2, Draw.argb(e.alpha * 255 / 100, Config.get("background")));
+        Draw.panel(g, 0, 0, e.w, e.h, e.alpha);
         if (mc.player == null) return;
         for (int i = 0; i < 27; i++) {
             ItemStack item = mc.player.getInventory().getItem(9 + i);
@@ -334,7 +358,7 @@ final class Elements {
         if (e.custom != null) {
             e.custom.draw(g, mc, e);
         } else {
-            Draw.round(g, 0, 0, e.w, e.h, Config.get("radius") / 2, Draw.argb(e.alpha * 255 / 100, Config.get("background")));
+            Draw.panel(g, 0, 0, e.w, e.h, e.alpha);
             for (int i = 0; i < e.lines.size(); i++) Draw.text(g, e.lines.get(i), 4, 3 + i * 11, Draw.argb(255, e.textColor()));
         }
         Gfx.pop(g);
@@ -370,6 +394,25 @@ final class Elements {
         return text(e, lines.toArray(new String[0]));
     }
 
+    private static double smoothSpeed;
+
+    // Predkosc pozioma z wektora ruchu (blokow na sekunde), wygladzona; w pojezdzie liczy sie pojazd
+    private static double speed(Minecraft mc) {
+        Entity mover = mc.player.getRootVehicle();
+        double now = mover.getDeltaMovement().horizontalDistance() * 20;
+        smoothSpeed += (now - smoothSpeed) * 0.15;
+        return smoothSpeed < 0.05 ? 0 : smoothSpeed;
+    }
+
+    private static String lookingAt(Minecraft mc) {
+        HitResult hit = mc.hitResult;
+        if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK) {
+            return mc.level.getBlockState(block.getBlockPos()).getBlock().getName().getString();
+        }
+        if (hit instanceof EntityHitResult entity) return entity.getEntity().getName().getString();
+        return null;
+    }
+
     private static int count(Minecraft mc, boolean totems) {
         int total = 0;
         for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
@@ -390,8 +433,7 @@ final class Elements {
     private static void compass(GuiGraphics g, Minecraft mc, Element e) {
         String[] points = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
         float yaw = mc.player == null ? 180 : ((mc.player.getYRot() % 360) + 360) % 360;
-        Draw.round(g, 0, 0, 160, 16, Config.get("radius") / 2,
-                Draw.argb(e.alpha * 255 / 100, Config.get("background")));
+        Draw.panel(g, 0, 0, 160, 16, e.alpha);
         for (int i = 0; i < points.length; i++) {
             float diff = ((i * 45 - yaw + 540) % 360) - 180;
             int x = 80 + Math.round(diff * 1.1f);

@@ -54,23 +54,25 @@ public final class Hud {
         sample(now);
         if (mc.options.hideGui || mc.screen instanceof HudEditorScreen) return;
         if (hidden) {
-            Fx.photo(g, mc, now);
+            Guard.run("photo", () -> Fx.photo(g, mc, now));
             return;
         }
-        Fx.under(g, mc, now);
+        Guard.run("fx.under", () -> Fx.under(g, mc, now));
 
         if (Config.Option.HITCOLOR.on && now < flashUntil) {
             int alpha = (int) (70 * (flashUntil - now) / 200);
             g.fill(0, 0, g.guiWidth(), g.guiHeight(), Draw.argb(alpha, Config.COLORS[Config.hitColor]));
         }
         Elements.render(g, mc, false);
-        Extras.render(g, mc, now);
-        Overlay.render(g, mc, now);
-        Fancy.render(g, mc, now);
-        AnimFx.hud(g, mc, now);
-        ItemFx.hud(g, mc, now);
-        if (Config.Option.CROSSHAIR.on && mc.options.getCameraType().isFirstPerson()) crosshair(g);
-        Fx.over(g, mc, now);
+        Guard.run("extras", () -> Extras.render(g, mc, now));
+        Guard.run("overlay", () -> Overlay.render(g, mc, now));
+        Guard.run("fancy", () -> Fancy.render(g, mc, now));
+        Guard.run("anim.hud", () -> AnimFx.hud(g, mc, now));
+        Guard.run("item.hud", () -> ItemFx.hud(g, mc, now));
+        if (Config.Option.CROSSHAIR.on && mc.options.getCameraType().isFirstPerson()) {
+            Guard.run("crosshair", () -> crosshair(g));
+        }
+        Guard.run("fx.over", () -> Fx.over(g, mc, now));
     }
 
     static void keystrokes(GuiGraphics g, Minecraft mc, Elements.Element e) {
