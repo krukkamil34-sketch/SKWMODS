@@ -310,7 +310,7 @@ final class Elements {
             int x = 3 + i * 22;
             if (mc.level != null) g.renderItem(cooldownItems[i], x, 3);
             float p = mc.player == null ? (System.currentTimeMillis() % 3000) / 3000f
-                    : mc.player.getCooldowns().getCooldownPercent(cooldownItems[i], 0f);
+                    : Compat.cooldown(mc.player, cooldownItems[i]);
             if (p > 0) g.fill(x, 19 - Math.round(16 * p), x + 16, 19, 0x90FFFFFF);
         }
     }

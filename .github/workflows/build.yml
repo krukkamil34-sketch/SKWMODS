@@ -39,21 +39,9 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri imagemagick
           Xvfb :99 -screen 0 854x480x24 & export DISPLAY=:99
-          mkdir -p shots run/skwshots
+          mkdir -p shots run
           printf "onboardAccessibility:false\n" > run/options.txt
-          # Wersje 1.21.5+: gra prosi plikiem .req o zrzut pulpitu, skrypt robi go i potwierdza plikiem .done
-          ( while true; do
-              for r in run/skwshots/*.req; do
-                [ -e "$r" ] || continue
-                n=$(basename "$r" .req)
-                import -window root "shots/$n.png" 2>/dev/null
-                touch "run/skwshots/$n.done"; rm -f "$r"
-              done
-              sleep 0.1
-            done ) &
-          WATCH=$!
-          gradle runClient --no-daemon -Paudit -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API > run.log 2>&1 || { kill $WATCH; cat run.log; exit 1; }
-          kill $WATCH
+          gradle runClient --no-daemon -Paudit -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API > run.log 2>&1 || { cat run.log; exit 1; }
           cp run/skwshots/*.png shots/ 2>/dev/null || true
           grep -q "SKW AUDIT OK" run.log || { cat run.log; exit 1; }
       - uses: actions/upload-artifact@v4

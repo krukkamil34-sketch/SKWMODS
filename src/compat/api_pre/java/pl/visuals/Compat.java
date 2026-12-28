@@ -1,6 +1,7 @@
 package pl.visuals;
 
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.phys.Vec3;
@@ -16,5 +17,9 @@ public final class Compat {
     public static boolean eatsOrDrinks(ItemStack stack) {
         UseAnim use = stack.getUseAnimation();
         return use == UseAnim.EAT || use == UseAnim.DRINK;
+    }
+
+    public static float cooldown(Player player, ItemStack stack) {
+        return player.getCooldowns().getCooldownPercent(stack.getItem(), 0f);
     }
 }

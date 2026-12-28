@@ -19,9 +19,9 @@ sourceSets.main.java.srcDir(beforeApi22 ? 'src/compat/pre/java'
         : mc == '1.21.11' ? 'src/compat/newest/java' : 'src/compat/new/java')
 // Zmiany API w 1.21.2 (czasteczki, ToastManager, getFov, ItemUseAnimation)
 sourceSets.main.java.srcDir(beforeApi22 ? 'src/compat/api_pre/java' : 'src/compat/api_post/java')
-// Zrzuty ekranu w tescie CI: do 1.21.4 z gry, od 1.21.5 z pulpitu Xvfb
+// Zrzuty ekranu w tescie CI: do 1.21.4 odczyt synchroniczny, od 1.21.5 przez callback
 sourceSets.main.java.srcDir(mc in ['1.21', '1.21.1', '1.21.2', '1.21.3', '1.21.4'] ? 'src/compat/shot4/java'
-        : 'src/compat/shotx/java')
+        : 'src/compat/shot5/java')
 
 loom {
     runs {
