@@ -136,7 +136,7 @@ public class HudEditorScreen extends ThemedScreen {
                 selected = null;
             }
         } else {
-            Draw.label(g, "Kliknij element, aby zmienić rozmiar, kolor i tło. Linie pomocnicze: środek i krawędzie.",
+            Draw.label(g, "Kliknij element: rozmiar, kolor i tło. Przyciąga do środka i krawędzi.",
                     x + 8, y + 24, w - 16, Draw.argb(255, Draw.mix(text, Config.get("background"), 0.4f)));
         }
         int d = button(g, "Odstępy " + Config.get("spacing"), x + 8, y + 40, bw, text);
