@@ -68,7 +68,7 @@ final class World {
                     case "EPIC" -> 0xFF55FF;
                     default -> stack.hasFoil() ? 0xAA66FF : 0xFFFFFF;
                 };
-                mc.level.addParticle(new DustParticleOptions(color, 0.9f), e.getX() + (Math.random() - 0.5) * 0.4,
+                mc.level.addParticle(Compat.dust(color, 0.9f), e.getX() + (Math.random() - 0.5) * 0.4,
                         e.getY() + 0.3 + Math.random() * 0.3, e.getZ() + (Math.random() - 0.5) * 0.4, 0, 0, 0);
             }
         }

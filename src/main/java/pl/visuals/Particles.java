@@ -26,7 +26,7 @@ final class Particles {
     }
 
     static DustParticleOptions dust(float offset, float size) {
-        return new DustParticleOptions(color(offset), size);
+        return Compat.dust(color(offset), size);
     }
 
     static DustParticleOptions rainbow() {

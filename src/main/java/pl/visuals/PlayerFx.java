@@ -64,7 +64,7 @@ public final class PlayerFx {
         if (!third) return;
 
         if (FAKESHADOW.on && ticks % 2 == 0) {
-            DustParticleOptions dark = new DustParticleOptions(Fx.color(FAKESHADOW, 0f), 1.0f);
+            DustParticleOptions dark = Compat.dust(Fx.color(FAKESHADOW, 0f), 1.0f);
             for (int i = Particles.n(9 * Fx.strength(FAKESHADOW)); i > 0; i--) {
                 double r = 0.6 * Math.sqrt(Math.random()), a = Math.random() * Math.PI * 2;
                 mc.level.addParticle(dark, x + Math.cos(a) * r, y + 0.03, z + Math.sin(a) * r, 0, 0, 0);
@@ -76,7 +76,7 @@ public final class PlayerFx {
             for (int i = Particles.n(8 * Fx.strength(SILHOUETTE)); i > 0; i--) {
                 double h = Math.random() * 1.8, a = Math.random() * Math.PI * 2;
                 double r = h > 1.45 ? 0.27 : 0.4;
-                mc.level.addParticle(new DustParticleOptions(Fx.color(SILHOUETTE, (float) (h / 1.8)), 0.6f),
+                mc.level.addParticle(Compat.dust(Fx.color(SILHOUETTE, (float) (h / 1.8)), 0.6f),
                         x + Math.cos(a) * r, y + h, z + Math.sin(a) * r, 0, 0, 0);
             }
         }
@@ -88,7 +88,7 @@ public final class PlayerFx {
         double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = Math.sin(yaw);
         boolean blink = ticks % 90 < 4;
         if (!blink && ticks % 2 == 0) {
-            DustParticleOptions eye = new DustParticleOptions(Fx.color(ANIMSKIN, 0f), 0.45f);
+            DustParticleOptions eye = Compat.dust(Fx.color(ANIMSKIN, 0f), 0.45f);
             double ey = y + p.getEyeHeight() + 0.02;
             for (int side = -1; side <= 1; side += 2) {
                 mc.level.addParticle(eye, x + fx * 0.27 + rx * 0.12 * side, ey, z + fz * 0.27 + rz * 0.12 * side,
@@ -96,7 +96,7 @@ public final class PlayerFx {
             }
         }
         double h = (ticks * 0.045) % 2.0;
-        DustParticleOptions band = new DustParticleOptions(Fx.color(ANIMSKIN, (float) (h / 2.0)), 0.5f);
+        DustParticleOptions band = Compat.dust(Fx.color(ANIMSKIN, (float) (h / 2.0)), 0.5f);
         for (int i = Particles.n(6 * Fx.strength(ANIMSKIN)); i > 0; i--) {
             double a = Math.random() * Math.PI * 2;
             mc.level.addParticle(band, x + Math.cos(a) * 0.38, y + h, z + Math.sin(a) * 0.38, 0, 0, 0);
@@ -108,7 +108,7 @@ public final class PlayerFx {
         double radius = 1.4 * (1 - t) + 0.25, height = t * 2.0;
         for (int i = 0; i < 6; i++) {
             double a = ticks * 0.5 + i * Math.PI / 3;
-            mc.level.addParticle(new DustParticleOptions(Fx.color(SPAWNANIM, i / 6f), 1.0f),
+            mc.level.addParticle(Compat.dust(Fx.color(SPAWNANIM, i / 6f), 1.0f),
                     x + Math.cos(a) * radius, y + height, z + Math.sin(a) * radius, 0, 0, 0);
         }
         if (t < 0.4f) {
@@ -120,7 +120,7 @@ public final class PlayerFx {
     private static void dissolve(Minecraft mc, double x, double y, double z) {
         float s = Fx.strength(DISSOLVE);
         for (int i = 0, n = Particles.n(70 * s); i < n; i++) {
-            mc.level.addParticle(new DustParticleOptions(Fx.color(DISSOLVE, (float) Math.random()), 1.0f),
+            mc.level.addParticle(Compat.dust(Fx.color(DISSOLVE, (float) Math.random()), 1.0f),
                     x + rnd() * 0.7, y + Math.random() * 1.8, z + rnd() * 0.7, 0, 0, 0);
         }
         for (int i = 0, n = Particles.n(40 * s); i < n; i++) {

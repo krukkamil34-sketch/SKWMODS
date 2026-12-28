@@ -5,13 +5,17 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# Nowy push na tej samej galezi anuluje poprzedni, nieskonczony przebieg
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        mc: ['1.21.4', '1.21.5', '1.21.6', '1.21.7', '1.21.8', '1.21.9', '1.21.10', '1.21.11']
+        mc: ['1.21', '1.21.1', '1.21.2', '1.21.3', '1.21.4', '1.21.5', '1.21.6', '1.21.7', '1.21.8', '1.21.9', '1.21.10', '1.21.11']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -23,6 +27,7 @@ jobs:
           API=$(curl -sf https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml \
             | grep -oP '(?<=<version>)[^<]+\+${{ matrix.mc }}(?=</version>)' | sort -V | tail -1)
           echo "Fabric API: $API"
+          [ -n "$API" ] || { echo "Brak Fabric API dla ${{ matrix.mc }}"; exit 1; }
           echo "API=$API" >> "$GITHUB_ENV"
           gradle build --no-daemon -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API
       - uses: actions/upload-artifact@v4
@@ -34,9 +39,21 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri imagemagick
           Xvfb :99 -screen 0 854x480x24 & export DISPLAY=:99
-          mkdir shots run
+          mkdir -p shots run/skwshots
           printf "onboardAccessibility:false\n" > run/options.txt
-          gradle runClient --no-daemon -Paudit -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API > run.log 2>&1 || { cat run.log; exit 1; }
+          # Wersje 1.21.5+: gra prosi plikiem .req o zrzut pulpitu, skrypt robi go i potwierdza plikiem .done
+          ( while true; do
+              for r in run/skwshots/*.req; do
+                [ -e "$r" ] || continue
+                n=$(basename "$r" .req)
+                import -window root "shots/$n.png" 2>/dev/null
+                touch "run/skwshots/$n.done"; rm -f "$r"
+              done
+              sleep 0.1
+            done ) &
+          WATCH=$!
+          gradle runClient --no-daemon -Paudit -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=$API > run.log 2>&1 || { kill $WATCH; cat run.log; exit 1; }
+          kill $WATCH
           cp run/skwshots/*.png shots/ 2>/dev/null || true
           grep -q "SKW AUDIT OK" run.log || { cat run.log; exit 1; }
       - uses: actions/upload-artifact@v4
@@ -46,9 +63,9 @@ jobs:
           path: shots/*.png
           if-no-files-found: ignore
   release:
-    # Publikuje jary ze wszystkich wersji, nawet gdy test startu gry jakiejs wersji padnie
+    # Publikuje jary ze wszystkich wersji (tylko z main), nawet gdy test startu jakiejs wersji padnie
     needs: build
-    if: ${{ !cancelled() && github.ref_type == 'branch' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -65,22 +82,25 @@ jobs:
           files: jars/*.jar
           fail_on_unmatched_files: true
   shots:
-    # Zrzuty ekranu z gry trafiaja na gałąź "screenshots", zeby mozna je bylo obejrzec w repozytorium
+    # Zrzuty z gry trafiaja na galaz "screenshots" (main) albo "screenshots-<galaz>", zeby mozna je obejrzec w repo
     needs: build
-    if: ${{ !cancelled() && github.ref_type == 'branch' }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: zrzuty-1.21.4
+          pattern: zrzuty-*
           path: shots
-          merge-multiple: true
       - name: Publikacja
         run: |
-          ls -la shots || exit 0
+          ls -R shots | head -50 || exit 0
+          BRANCH=screenshots
+          [ "${{ github.ref_name }}" = "main" ] || BRANCH="screenshots-${{ github.ref_name }}"
           cd shots
-          git init -q -b screenshots
+          # artefakt "zrzuty-1.21.4" -> katalog "1.21.4"
+          for d in zrzuty-*; do [ -d "$d" ] && mv "$d" "${d#zrzuty-}"; done
+          git init -q -b "$BRANCH"
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
           git add -A
           git commit -qm "zrzuty z builda ${{ github.run_number }}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" screenshots
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "$BRANCH"

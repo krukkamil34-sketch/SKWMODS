@@ -55,7 +55,7 @@ final class Aura {
             }
             if (Config.Option.GALAXY.on) {
                 for (int i = 0; i < 2; i++) {
-                    DustParticleOptions dust = new DustParticleOptions(GALAXY[(int) (Math.random() * GALAXY.length)], 1.2f);
+                    DustParticleOptions dust = Compat.dust(GALAXY[(int) (Math.random() * GALAXY.length)], 1.2f);
                     spawn(mc, dust, x + rnd() * 3, y + Math.random() * 2.4, z + rnd() * 3, 0, 0, 0);
                 }
                 if (t % 3 == 0) spawn(mc, ParticleTypes.PORTAL, x + rnd(), y + 1, z + rnd(), rnd(), rnd(), rnd());
@@ -66,7 +66,7 @@ final class Aura {
         }
         if (Config.Option.FOOTSTEP.on && moving && p.onGround() && t % 7 == 0) {
             double yaw = Math.toRadians(p.getYRot()), side = (t / 7) % 2 == 0 ? -1 : 1;
-            spawn(mc, new DustParticleOptions(0x555555, 0.7f), x - Math.cos(yaw) * 0.15 * side, y + 0.03,
+            spawn(mc, Compat.dust(0x555555, 0.7f), x - Math.cos(yaw) * 0.15 * side, y + 0.03,
                     z - Math.sin(yaw) * 0.15 * side, 0, 0, 0);
         }
         if (Config.Option.FIREFLIES.on && t % 3 == 0) {

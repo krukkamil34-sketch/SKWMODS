@@ -10,12 +10,18 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 }
 
-// Rysowanie GUI zmienilo sie w 1.21.6
-sourceSets.main.java.srcDir(minecraft_version in ['1.21.4', '1.21.5'] ? 'src/compat/old/java'
-        : minecraft_version == '1.21.11' ? 'src/compat/newest/java' : 'src/compat/new/java')
-
-// Zrzuty ekranu w tescie CI dzialaja tylko na 1.21.4 (inne wersje maja inne API)
-sourceSets.main.java.srcDir(minecraft_version == '1.21.4' ? 'src/compat/shot4/java' : 'src/compat/noshot/java')
+// Warstwy zgodnosci wybierane wedlug wersji Minecrafta
+def mc = minecraft_version
+def beforeApi22 = mc in ['1.21', '1.21.1']
+// Rysowanie GUI: do 1.21.1 stare blit, 1.21.2-1.21.5 RenderType, od 1.21.6 RenderPipelines
+sourceSets.main.java.srcDir(beforeApi22 ? 'src/compat/pre/java'
+        : mc in ['1.21.2', '1.21.3', '1.21.4', '1.21.5'] ? 'src/compat/old/java'
+        : mc == '1.21.11' ? 'src/compat/newest/java' : 'src/compat/new/java')
+// Zmiany API w 1.21.2 (czasteczki, ToastManager, getFov, ItemUseAnimation)
+sourceSets.main.java.srcDir(beforeApi22 ? 'src/compat/api_pre/java' : 'src/compat/api_post/java')
+// Zrzuty ekranu w tescie CI: do 1.21.4 z gry, od 1.21.5 z pulpitu Xvfb
+sourceSets.main.java.srcDir(mc in ['1.21', '1.21.1', '1.21.2', '1.21.3', '1.21.4'] ? 'src/compat/shot4/java'
+        : 'src/compat/shotx/java')
 
 loom {
     runs {

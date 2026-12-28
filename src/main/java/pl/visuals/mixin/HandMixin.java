@@ -9,12 +9,12 @@ import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemUseAnimation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import pl.visuals.Compat;
 import pl.visuals.Config;
 
 @Mixin(ItemInHandRenderer.class)
@@ -43,8 +43,7 @@ public class HandMixin {
             pose.mulPose(Axis.ZP.rotationDegrees((float) Math.sin(time * 2) * 2.5f * side));
         }
         if (Config.Option.EATANIM.on && player.isUsingItem() && player.getUsedItemHand() == hand) {
-            ItemUseAnimation use = item.getUseAnimation();
-            if (use == ItemUseAnimation.EAT || use == ItemUseAnimation.DRINK) {
+            if (Compat.eatsOrDrinks(item)) {
                 pose.mulPose(Axis.ZP.rotationDegrees((float) Math.sin(time * 14) * 6f));
             }
         }

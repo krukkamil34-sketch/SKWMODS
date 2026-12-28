@@ -94,7 +94,7 @@ final class WorldFx {
                 case 2 -> ParticleTypes.ASH;
                 case 3 -> ParticleTypes.END_ROD;
                 case 4 -> ParticleTypes.SNOWFLAKE;
-                default -> new DustParticleOptions(Fx.color(AMBIENT, (float) Math.random()), 0.35f);
+                default -> Compat.dust(Fx.color(AMBIENT, (float) Math.random()), 0.35f);
             };
             mc.level.addParticle(type, px, py, pz, rnd() * 0.01, rnd() * 0.01 - 0.003, rnd() * 0.01);
         }
@@ -102,7 +102,7 @@ final class WorldFx {
 
     private static void highlight(Minecraft mc, BlockHitResult hit) {
         BlockPos pos = hit.getBlockPos();
-        DustParticleOptions dust = new DustParticleOptions(Fx.color(BLOCKHL, (ticks % 60) / 60f), 0.55f);
+        DustParticleOptions dust = Compat.dust(Fx.color(BLOCKHL, (ticks % 60) / 60f), 0.55f);
         for (double t = 0; t <= 1; t += 0.5) {
             for (int a = 0; a <= 1; a++) {
                 for (int b = 0; b <= 1; b++) {
@@ -124,8 +124,8 @@ final class WorldFx {
 
     private static void chunkBorders(Minecraft mc, double x, double y, double z) {
         int cx = ((int) Math.floor(x) >> 4) << 4, cz = ((int) Math.floor(z) >> 4) << 4;
-        DustParticleOptions edge = new DustParticleOptions(Fx.color(CHUNKS, 0.5f), 0.8f);
-        DustParticleOptions corner = new DustParticleOptions(0xFFDD33, 1.0f);
+        DustParticleOptions edge = Compat.dust(Fx.color(CHUNKS, 0.5f), 0.8f);
+        DustParticleOptions corner = Compat.dust(0xFFDD33, 1.0f);
         double[] heights = {y + 0.1, y + 1.1, y + 2.1};
         for (int t = 0; t <= 16; t += 2) {
             for (double hy : heights) {
